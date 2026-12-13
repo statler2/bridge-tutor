@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { composeSession } from './adaptive/composer';
+import { useEffect, useMemo, useState } from 'react';
+import { type Planned, composeSession } from './adaptive/composer';
 import { levelName, START_RATING } from './adaptive/rating';
 import { dueCards } from './adaptive/srs';
 import type { Item } from './content/items';
@@ -7,7 +7,7 @@ import { SKILLS } from './content/skills';
 import { overallRating, useStore } from './state/store';
 import { ItemView } from './ui/ItemView';
 
-type Screen = { name: 'home' } | { name: 'session'; items: Item[]; placement: boolean } | { name: 'progress' } | { name: 'settings' };
+type Screen = { name: 'home' } | { name: 'session'; items: Planned[]; placement: boolean } | { name: 'progress' } | { name: 'settings' };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -40,7 +40,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
       {!st.placed ? (
         <section className="card hero">
           <h2>Find your level</h2>
-          <p>Twelve quick problems across the system — bidding decisions, concepts and hand evaluation. After this, every session adapts to you.</p>
+          <p>Twelve problems across the system — bidding decisions, concepts, reading auctions and a full deal with a robot partner. After this, every session adapts to you.</p>
           <button className="primary" onClick={() => start(true)}>
             Start placement
           </button>
@@ -49,7 +49,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
         <section className="card hero">
           <h2>Today’s session</h2>
           <p>
-            8 problems · ~6 minutes{due ? ` · ${due} review${due > 1 ? 's' : ''} due` : ''}
+            8 problems · ~8 minutes{due ? ` · ${due} review${due > 1 ? 's' : ''} due` : ''}
           </p>
           <button className="primary" onClick={() => start(false)}>
             Start
@@ -78,17 +78,34 @@ function Home({ go }: { go: (s: Screen) => void }) {
   );
 }
 
-function Session({ items, placement, exit }: { items: Item[]; placement: boolean; exit: () => void }) {
+function Session({ items, placement, exit }: { items: Planned[]; placement: boolean; exit: () => void }) {
   const record = useStore((s) => s.record);
   const finish = useStore((s) => s.finishSession);
   const [i, setI] = useState(0);
   const [score, setScore] = useState(0);
+  const [answered, setAnswered] = useState(0);
+  const [built, setBuilt] = useState<{ i: number; item: Item | null } | null>(null);
+  useEffect(() => {
+    if (i >= items.length) return;
+    // let the "building" message paint before the robots think
+    const t = setTimeout(() => {
+      let item: Item | null = null;
+      try {
+        item = items[i].build();
+      } catch (e) {
+        console.error(e);
+      }
+      if (!item) setI((x) => x + 1);
+      else setBuilt({ i, item });
+    }, 30);
+    return () => clearTimeout(t);
+  }, [i, items]);
   if (i >= items.length) {
     return (
       <div className="screen summary">
         <h2>{placement ? 'Placement complete' : 'Session complete'}</h2>
         <p className="big">
-          {score} / {items.length}
+          {score} / {answered}
         </p>
         <p>{placement ? 'Your skill map is seeded. Sessions will now target your weakest areas.' : 'Missed problems will come back for review.'}</p>
         <button
@@ -103,7 +120,7 @@ function Session({ items, placement, exit }: { items: Item[]; placement: boolean
       </div>
     );
   }
-  const item = items[i];
+  const item = built && built.i === i ? built.item : null;
   return (
     <div className="screen session">
       <div className="topbar">
@@ -117,15 +134,20 @@ function Session({ items, placement, exit }: { items: Item[]; placement: boolean
           {i + 1}/{items.length}
         </span>
       </div>
-      <ItemView
-        key={item.id + i}
-        item={item}
-        onDone={({ correct }) => {
-          record({ id: item.id, skill: item.skill, difficulty: item.difficulty, correct, placement });
-          if (correct) setScore((s) => s + 1);
-          setI((x) => x + 1);
-        }}
-      />
+      {!item ? (
+        <div className="building">{items[i].label || 'Shuffling…'}</div>
+      ) : (
+        <ItemView
+          key={item.id + i}
+          item={item}
+          onDone={({ correct }) => {
+            record({ id: item.id, skill: item.skill, difficulty: item.difficulty, correct, placement });
+            if (correct) setScore((s) => s + 1);
+            setAnswered((s) => s + 1);
+            setI((x) => x + 1);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -55,11 +55,27 @@ export function CallText({ call }: { call: Call }) {
 
 const TABLE_ORDER: Seat[] = ['W', 'N', 'E', 'S'];
 
-export function AuctionTable({ auction, me = 'S', pending = true }: { auction: Auction; me?: Seat; pending?: boolean }) {
+export function AuctionTable({
+  auction,
+  me = 'S',
+  pending = true,
+  onCellClick,
+  marks = {},
+  clickable,
+}: {
+  auction: Auction;
+  me?: Seat;
+  pending?: boolean;
+  /** call index → css class (e.g. 'right', 'wrong', 'hl') */
+  marks?: Record<number, string>;
+  onCellClick?: (index: number) => void;
+  clickable?: (index: number) => boolean;
+}) {
   const offset = TABLE_ORDER.indexOf(auction.dealer);
-  const cells: (Call | null | 'q')[] = [...Array(offset).fill(null), ...auction.calls];
+  type Cell = { call: Call; index: number } | null | 'q';
+  const cells: Cell[] = [...Array(offset).fill(null), ...auction.calls.map((call, index) => ({ call, index }))];
   if (pending) cells.push('q');
-  const rows: (Call | null | 'q')[][] = [];
+  const rows: Cell[][] = [];
   for (let i = 0; i < cells.length; i += 4) rows.push(cells.slice(i, i + 4));
   return (
     <table className="auction">
@@ -75,13 +91,37 @@ export function AuctionTable({ auction, me = 'S', pending = true }: { auction: A
       <tbody>
         {rows.map((r, i) => (
           <tr key={i}>
-            {[0, 1, 2, 3].map((j) => (
-              <td key={j}>{r[j] === 'q' ? <span className="q">?</span> : r[j] ? <CallText call={r[j] as Call} /> : ''}</td>
-            ))}
+            {[0, 1, 2, 3].map((j) => {
+              const c = r[j];
+              if (c === 'q') return <td key={j}><span className="q">?</span></td>;
+              if (!c) return <td key={j} />;
+              const can = !!onCellClick && (!clickable || clickable(c.index));
+              return (
+                <td key={j} className={`${marks[c.index] ?? ''} ${can ? 'tap' : ''}`} onClick={can ? () => onCellClick!(c.index) : undefined}>
+                  <CallText call={c.call} />
+                </td>
+              );
+            })}
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Compact two-hand display (partner above, you below). */
+export function TwoHands({ top, bottom, topLabel = 'Partner', bottomLabel = 'You' }: { top: Hand; bottom: Hand; topLabel?: string; bottomLabel?: string }) {
+  return (
+    <div className="two-hands">
+      <div>
+        <div className="hand-label">{topLabel} · {hcp(top)} HCP</div>
+        <HandView hand={top} />
+      </div>
+      <div>
+        <div className="hand-label">{bottomLabel} · {hcp(bottom)} HCP</div>
+        <HandView hand={bottom} />
+      </div>
+    </div>
   );
 }
 

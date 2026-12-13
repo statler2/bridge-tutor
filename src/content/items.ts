@@ -5,8 +5,12 @@ import { candidateCalls, chooseCall, explainCall } from '../engine/bidder';
 import { type Rng, seededRng, shuffle } from '../engine/dealer';
 import { FORCING_LABEL } from '../engine/system/types';
 import { QUIZ, type QuizItem } from './quiz';
+import { type AuctionItem, type ExplainItem, type SpotItem, generateAuctionItem, generateExplainItem, generateSpotItem } from './auctions';
 
 export type Item =
+  | AuctionItem
+  | ExplainItem
+  | SpotItem
   | ({ kind: 'quiz' } & QuizItem)
   | {
       kind: 'call';
@@ -239,6 +243,9 @@ export function itemFromId(id: string): Item | null {
   const [base, seedStr] = id.split(':');
   const seed = Number(seedStr);
   if (base.startsWith('eval-')) return generateEvalItem(seed);
+  if (base.startsWith('auc-')) return generateAuctionItem(seed, base.slice(4) as Parameters<typeof generateAuctionItem>[1]);
+  if (base === 'exp') return generateExplainItem(seed);
+  if (base === 'spot') return generateSpotItem(seed);
   const sc = SCENARIOS.find((s) => s.id === base);
   if (sc) return generateCallItem(sc, seed);
   const q = QUIZ.find((x) => x.id === id);

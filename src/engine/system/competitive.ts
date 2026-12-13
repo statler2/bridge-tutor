@@ -2,7 +2,7 @@
 import { type Hand, type Suit, SUITS, hasStopper, hcp, isBalanced, suitLength } from '../cards';
 import { DBL, PASS, bid } from '../auction';
 import type { Rule, RuleCtx } from './types';
-import { between, fixed } from './helpers';
+import { between, bidVar, fixed } from './helpers';
 
 const RANK: Record<Suit, number> = { C: 0, D: 1, H: 2, S: 3 };
 const L = suitLength;
@@ -173,6 +173,65 @@ export const COMPETITIVE: Rule[] = [
     priority: 60,
   },
 
+  // ---------- Advancing partner's overcall ----------
+  {
+    id: 'advo-cue',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    hand: (h, c) => L(h, c.b.Y) >= 3 && hcp(h) >= 11,
+    call: (_h, c) => bid(2, c.b.x),
+    meaning: 'Cue bid: limit raise or better in partner’s suit',
+    forcing: 'F1',
+    priority: 76,
+  },
+  {
+    id: 'advo-jump-raise',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 1Y P'],
+    hand: (h, c) => L(h, c.b.Y) >= 4 && hcp(h) <= 9,
+    call: bidVar(3, 'Y'),
+    meaning: 'Jump raise: preemptive, 4+ support (with a good hand, cue bid instead)',
+    forcing: 'NF',
+    priority: 75,
+  },
+  {
+    id: 'advo-raise',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    hand: (h, c) => L(h, c.b.Y) >= 3 && between(h, 6, 10),
+    call: (_h, c) => {
+      const lvl = c.b.Y && RANK[c.b.Y] > RANK[c.b.x] ? 2 : 3;
+      return bid(lvl, c.b.Y);
+    },
+    meaning: 'Simple raise of the overcall: 3+ support, 6–10',
+    forcing: 'NF',
+    priority: 74,
+  },
+  {
+    id: 'advo-1NT',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 1Y P'],
+    hand: (h, c) => between(h, 8, 11) && isBalanced(h) && hasStopper(h, c.b.x) && L(h, c.b.Y) < 3,
+    call: fixed(bid(1, 'N')),
+    meaning: '8–11, balanced, stopper in their suit, no fit',
+    forcing: 'NF',
+    priority: 70,
+  },
+  {
+    id: 'advo-pass',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    hand: (h) => hcp(h) <= 7,
+    call: fixed(PASS),
+    meaning: 'Nothing to add',
+    priority: 5,
+  },
+
   // ---------- Responder after an overcall: negative doubles & free bids ----------
   {
     id: 'neg-X-1C1D',
@@ -288,6 +347,119 @@ export const COMPETITIVE: Rule[] = [
     call: fixed(PASS),
     meaning: 'Too weak to act',
     priority: 5,
+  },
+
+  // ---------- Over their weak two / three-level preempt ----------
+  {
+    id: 'w2d-2NT',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:2x'],
+    hand: (h, c) => between(h, 15, 18) && isBalanced(h) && hasStopper(h, c.b.x),
+    call: fixed(bid(2, 'N')),
+    meaning: '2NT over their weak two: 15–18 balanced with a stopper',
+    forcing: 'NF',
+    priority: 85,
+  },
+  {
+    id: 'w2d-X',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:2x', 'T:3x'],
+    hand: (h, c) => (hcp(h) >= 13 && takeoutShape(h, c.b.x)) || hcp(h) >= 18,
+    call: fixed(DBL),
+    meaning: 'Takeout double of a preempt: opening values or better, short in {x}',
+    forcing: 'F1',
+    priority: 80,
+  },
+  {
+    id: 'w2d-suit',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:2x'],
+    hand: (h, c) => {
+      const s = bestOvercallSuit(h, c.b.x, 5);
+      return !!s && between(h, 12, 17) && (L(h, s) >= 6 || cheapest(2, c.b.x, s) === 2);
+    },
+    call: (h, c) => {
+      const s = bestOvercallSuit(h, c.b.x, 5)!;
+      return bid(cheapest(2, c.b.x, s), s);
+    },
+    meaning: 'Overcall of their weak two: a good suit and sound opening values',
+    forcing: 'NF',
+    priority: 70,
+  },
+  {
+    id: 'w3d-3NT',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:3x'],
+    hand: (h, c) => between(h, 16, 21) && hasStopper(h, c.b.x),
+    call: fixed(bid(3, 'N')),
+    meaning: '3NT over their preempt: to play, with a stopper (wide range)',
+    forcing: 'SO',
+    priority: 82,
+  },
+  {
+    id: 'pre-pass',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:2x', 'T:3x'],
+    hand: () => true,
+    call: fixed(PASS),
+    meaning: 'No sound action over the preempt',
+    priority: 0,
+  },
+
+  // ---------- Balancing (pass-out seat) ----------
+  {
+    id: 'bal-1NT',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x P P'],
+    hand: (h, c) => between(h, 11, 14) && isBalanced(h) && hasStopper(h, c.b.x),
+    call: fixed(bid(1, 'N')),
+    meaning: 'Balancing 1NT: about 11–14 balanced (lighter than direct)',
+    forcing: 'NF',
+    priority: 84,
+  },
+  {
+    id: 'bal-X',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:1x P P'],
+    hand: (h, c) => (hcp(h) >= 9 && takeoutShape(h, c.b.x)) || hcp(h) >= 15,
+    call: fixed(DBL),
+    meaning: 'Balancing double: shortness in {x}, about 9+ (partner may be trapped with a strong hand)',
+    forcing: 'F1',
+    priority: 80,
+  },
+  {
+    id: 'bal-suit',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x P P'],
+    hand: (h, c) => {
+      const s = bestOvercallSuit(h, c.b.x, 5);
+      return !!s && between(h, 7, 16);
+    },
+    call: (h, c) => {
+      const s = bestOvercallSuit(h, c.b.x, 5)!;
+      return bid(cheapest(1, c.b.x, s), s);
+    },
+    meaning: 'Balancing overcall: 5+ card suit, can be a little light',
+    forcing: 'NF',
+    priority: 70,
+  },
+  {
+    id: 'bal-pass',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x P P'],
+    hand: () => true,
+    call: fixed(PASS),
+    meaning: 'Let them play one of a suit',
+    priority: 0,
   },
 
   // ---------- DONT over their 1NT ----------

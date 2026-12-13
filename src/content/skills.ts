@@ -19,6 +19,7 @@ export const SKILLS: Skill[] = [
   { id: 'two-over-one-rebids', name: 'Rebids after 2/1', group: '2/1 core', blurb: 'Fast arrival, waiting bids, slow-shows-strength.' },
   { id: 'jacoby-2nt', name: 'Jacoby 2NT', group: '2/1 core', blurb: 'The game-forcing raise and opener’s replies.' },
   { id: 'splinters', name: 'Splinters', group: '2/1 core', blurb: 'Showing shortness with support; re-evaluating opposite.' },
+  { id: 'auctions', name: 'Whole auctions', group: '2/1 core', blurb: 'Bidding complete deals with a robot partner: placing the contract, forcing auctions, slam.' },
   { id: 'notrump-responses', name: 'Stayman & transfers', group: 'Notrump', blurb: 'Stayman, Jacoby, Texas, super-accepts, quantitative 4NT.' },
   { id: 'rkcb', name: 'RKCB 1430', group: 'Slam', blurb: 'Key-card responses, queen ask, king ask.' },
   { id: 'overcalls', name: 'Overcalls', group: 'Competitive', blurb: 'Simple, weak jump and 1NT overcalls.' },

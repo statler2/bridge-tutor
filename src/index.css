@@ -417,3 +417,78 @@ table.auction td {
     background: #2d3531;
   }
 }
+
+/* ---- auction items ---- */
+table.auction td.tap {
+  cursor: pointer;
+  border-radius: 6px;
+  background: rgba(15, 61, 46, 0.06);
+}
+table.auction td.wrong {
+  background: #f6d6db;
+  border-radius: 6px;
+}
+table.auction td.right {
+  background: #d4eedd;
+  border-radius: 6px;
+}
+table.auction td.hl {
+  background: #fbefc4;
+  border-radius: 6px;
+}
+.two-hands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.two-hands .suit-row {
+  font-size: 18px;
+  gap: 6px;
+}
+.hand-label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  margin-bottom: 3px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.robot-note {
+  font-size: 14px;
+  color: var(--muted);
+  min-height: 20px;
+}
+.call-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.call-log .row {
+  display: flex;
+  gap: 8px;
+}
+.call-log .mark {
+  width: 18px;
+  flex: none;
+  font-weight: 700;
+}
+.call-log .mark.ok {
+  color: var(--ok);
+}
+.call-log .mark.bad {
+  color: var(--bad);
+}
+.building {
+  text-align: center;
+  color: #fff;
+  padding: 40px 0;
+  font-size: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  table.auction td.wrong { background: #3e2025; }
+  table.auction td.right { background: #1d3a29; }
+  table.auction td.hl { background: #4a3f1c; }
+  table.auction td.tap { background: rgba(255,255,255,0.06); }
+}

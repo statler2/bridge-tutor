@@ -91,32 +91,38 @@ function enabled(rule: Rule, opts: BidOptions): boolean {
   return rule.convention === 'core' || !opts.conventions || opts.conventions.has(rule.convention);
 }
 
+const contextCache = new Map<string, { rule: Rule; b: Bindings }[]>();
+
+/** Rules (with bindings) whose auction pattern matches a context key — cached. */
+export function rulesForContext(key: string): { rule: Rule; b: Bindings }[] {
+  let hit = contextCache.get(key);
+  if (!hit) {
+    hit = [];
+    for (const rule of ALL_RULES) for (const pat of rule.after) for (const b of matchPattern(pat, key)) hit.push({ rule, b });
+    hit.sort((x, y) => y.rule.priority - x.rule.priority);
+    contextCache.set(key, hit);
+  }
+  return hit;
+}
+
 /** All rules whose context and hand match, best first. */
 export function candidateCalls(a: Auction, hand: Hand, opts: BidOptions = {}): Candidate[] {
   const seat = nextToCall(a);
   const key = contextKey(a, seat);
   const out: Candidate[] = [];
-  for (const rule of ALL_RULES) {
-    if (!enabled(rule, opts)) continue;
-    for (const pat of rule.after) {
-      for (const b of matchPattern(pat, key)) {
-        const ctx = { b, seat };
-        if (!rule.hand(hand, ctx)) continue;
-        const call = rule.call(hand, ctx);
-        if (!isLegal(a, call)) continue;
-        out.push({ rule, call, ctx, meaning: fillMeaning(rule.meaning, b) });
-      }
-    }
-  }
-  out.sort((x, y) => y.rule.priority - x.rule.priority);
-  // de-duplicate by call, keeping the highest priority
   const seen = new Set<string>();
-  return out.filter((c) => {
-    const k = callKey(c.call);
-    if (seen.has(k)) return false;
+  for (const { rule, b } of rulesForContext(key)) {
+    if (!enabled(rule, opts)) continue;
+    const ctx = { b, seat };
+    if (!rule.hand(hand, ctx)) continue;
+    const call = rule.call(hand, ctx);
+    if (!isLegal(a, call)) continue;
+    const k = callKey(call);
+    if (seen.has(k)) continue;
     seen.add(k);
-    return true;
-  });
+    out.push({ rule, call, ctx, meaning: fillMeaning(rule.meaning, b) });
+  }
+  return out;
 }
 
 export interface BidResult {

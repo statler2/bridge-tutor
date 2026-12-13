@@ -14,7 +14,7 @@ npm run build      # production build (base path /bridge-tutor/; override with B
 ```
 
 ## Layout
-- `src/engine` – cards, auctions, scoring, constrained dealer, rule-table bidding system (`system/`) and the rule matcher (`bidder.ts`)
-- `src/content` – authored concept questions, procedural bidding/evaluation generators, skill catalogue
+- `src/engine` – cards, auctions, scoring, constrained dealer, rule-table bidding system (`system/`), the rule matcher (`bidder.ts`) and the robot bidder (`robot.ts`: Monte Carlo inference of what each call shows, general contract-placing logic, RKCB 1430)
+- `src/content` – authored concept questions, procedural bidding/evaluation generators, whole-auction / explain-the-auction / spot-the-error generators (`auctions.ts`), skill catalogue
 - `src/adaptive` – per-skill Elo ratings, spaced repetition, session composer
 - `src/ui`, `src/App.tsx` – screens and components

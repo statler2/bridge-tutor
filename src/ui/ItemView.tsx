@@ -5,6 +5,7 @@ import { SKILL_BY_ID } from '../content/skills';
 import { type Call, sameCall } from '../engine/auction';
 import { hcp, pattern } from '../engine/cards';
 import { AuctionTable, BiddingBox, CallText, HandView, Rich } from './components/Cards';
+import { AuctionPlay, ExplainView, SpotView } from './AuctionViews';
 
 export interface Outcome {
   correct: boolean;
@@ -12,6 +13,13 @@ export interface Outcome {
 
 /** Renders one practice item and reports the outcome once the user moves on. */
 export function ItemView({ item, onDone }: { item: Item; onDone: (o: Outcome) => void }) {
+  if (item.kind === 'auction') return <AuctionPlay item={item} onDone={onDone} />;
+  if (item.kind === 'explain') return <ExplainView item={item} onDone={onDone} />;
+  if (item.kind === 'spot') return <SpotView item={item} onDone={onDone} />;
+  return <SimpleItem item={item} onDone={onDone} />;
+}
+
+function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 'explain' | 'spot' }>; onDone: (o: Outcome) => void }) {
   const [answered, setAnswered] = useState<{ correct: boolean; choice: number | Call } | null>(null);
   const skill = SKILL_BY_ID[item.skill]?.name ?? item.skill;
 

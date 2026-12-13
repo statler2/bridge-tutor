@@ -1,0 +1,202 @@
+import { useMemo, useState } from 'react';
+import type { AuctionItem, ExplainItem, SpotItem } from '../content/auctions';
+import { roleName } from '../content/auctions';
+import { SKILL_BY_ID } from '../content/skills';
+import { type Auction, type Call, callLabel, contractLabel, finalContract, isComplete, nextToCall, sameCall } from '../engine/auction';
+import { decide } from '../engine/robot';
+import { AuctionTable, BiddingBox, CallText, HandView, Rich, TwoHands } from './components/Cards';
+
+type Done = (o: { correct: boolean }) => void;
+
+// ---------- Whole auction ----------
+
+interface Turn {
+  index: number;
+  mine: Call;
+  system: Call;
+  meaning: string;
+}
+
+function robotsUntilSouth(a: Auction, item: AuctionItem): Auction {
+  const next: Auction = { dealer: a.dealer, calls: [...a.calls] };
+  while (!isComplete(next) && nextToCall(next) !== 'S' && next.calls.length < 48) {
+    const seat = nextToCall(next);
+    next.calls.push(decide(next, item.deal[seat]).call);
+  }
+  return next;
+}
+
+export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done }) {
+  const [auction, setAuction] = useState<Auction>(() => robotsUntilSouth({ dealer: item.dealer, calls: [] }, item));
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [last, setLast] = useState<Turn | null>(null);
+  const finished = isComplete(auction);
+
+  const onCall = (c: Call) => {
+    const sys = decide(auction, item.deal.S);
+    const t: Turn = { index: auction.calls.length, mine: c, system: sys.call, meaning: sys.meaning };
+    setTurns((x) => [...x, t]);
+    setLast(t);
+    setAuction(robotsUntilSouth({ dealer: auction.dealer, calls: [...auction.calls, c] }, item));
+  };
+
+  const systemAuction: Auction = { dealer: item.dealer, calls: item.system.map((s) => s.call) };
+  const mine = finished ? finalContract(auction) : null;
+  const sys = finalContract(systemAuction);
+  const sameContract =
+    (!mine && !sys) || (!!mine && !!sys && mine.level === sys.level && mine.strain === sys.strain && (mine.declarer === 'N' || mine.declarer === 'S') === (sys.declarer === 'N' || sys.declarer === 'S'));
+  const allMatch = turns.every((t) => sameCall(t.mine, t.system));
+  const correct = sameContract || allMatch;
+  const marks: Record<number, string> = {};
+  if (finished) for (const t of turns) marks[t.index] = sameCall(t.mine, t.system) ? 'right' : 'wrong';
+
+  return (
+    <div className="item">
+      <div className="tag">Whole auction</div>
+      <p className="question">{item.prompt}</p>
+      <AuctionTable auction={auction} pending={!finished} marks={marks} />
+      {!finished && (
+        <>
+          <div className="robot-note">
+            {last && !sameCall(last.mine, last.system) ? (
+              <>
+                System would bid <CallText call={last.system} /> here.
+              </>
+            ) : last ? (
+              '✓ On system.'
+            ) : (
+              ''
+            )}
+          </div>
+          <HandView hand={item.deal.S} />
+          <BiddingBox auction={auction} onCall={onCall} />
+        </>
+      )}
+      {finished && (
+        <>
+          <TwoHands top={item.deal.N} bottom={item.deal.S} />
+          <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
+            <p>
+              <strong>You reached {contractLabel(mine)}.</strong> The system auction reaches {contractLabel(sys)}.
+            </p>
+            <div className="call-log">
+              {turns.map((t, i) => (
+                <div className="row" key={i}>
+                  <span className={`mark ${sameCall(t.mine, t.system) ? 'ok' : 'bad'}`}>{sameCall(t.mine, t.system) ? '✓' : '✗'}</span>
+                  <span>
+                    You <CallText call={t.mine} />
+                    {!sameCall(t.mine, t.system) && (
+                      <>
+                        {' '}
+                        · system <CallText call={t.system} />
+                      </>
+                    )}{' '}
+                    — <Rich text={t.meaning} />
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <details className="sys-auction">
+            <summary>System auction</summary>
+            <AuctionTable auction={systemAuction} pending={false} />
+          </details>
+          <button className="primary next" onClick={() => onDone({ correct })}>
+            Continue
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Explain the auction ----------
+
+export function ExplainView({ item, onDone }: { item: ExplainItem; onDone: Done }) {
+  const [choice, setChoice] = useState<number | null>(null);
+  const marks = useMemo(() => ({ [item.auction.calls.length - 1]: 'hl' }), [item]);
+  const correct = choice === item.answer;
+  return (
+    <div className="item">
+      <div className="tag">Explain the auction · {SKILL_BY_ID[item.skill]?.name ?? item.skill}</div>
+      <AuctionTable auction={item.auction} pending={false} marks={marks} />
+      <HandView hand={item.deal.S} />
+      <p className="question">
+        <Rich text={item.question} />
+      </p>
+      <div className="options">
+        {item.options.map((o, i) => {
+          let cls = 'option';
+          if (choice !== null) {
+            if (i === item.answer) cls += ' right';
+            else if (i === choice) cls += ' wrong';
+          }
+          return (
+            <button key={i} className={cls} onClick={() => choice === null && setChoice(i)}>
+              <Rich text={o} />
+            </button>
+          );
+        })}
+      </div>
+      {choice !== null && (
+        <>
+          <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
+            <strong>{correct ? 'Correct.' : 'Not quite.'}</strong> <Rich text={item.explain} />
+          </div>
+          <button className="primary next" onClick={() => onDone({ correct })}>
+            Continue
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// ---------- Spot the error ----------
+
+export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
+  const [pick, setPick] = useState<number | null>(null);
+  const seatOf = (i: number) => (['N', 'E', 'S', 'W'] as const)[(['N', 'E', 'S', 'W'].indexOf(item.auction.dealer) + i) % 4];
+  const ours = (i: number) => seatOf(i) === 'N' || seatOf(i) === 'S';
+  const correct = pick === item.errorIndex;
+  const marks: Record<number, string> = {};
+  if (pick !== null) {
+    marks[item.errorIndex] = 'wrong';
+    if (!correct) marks[pick] = 'hl';
+  }
+  const wrongCall = item.auction.calls[item.errorIndex];
+  const who = roleName(seatOf(item.errorIndex));
+  return (
+    <div className="item">
+      <div className="tag">Spot the error · {SKILL_BY_ID[item.skill]?.name ?? item.skill}</div>
+      <p className="question">One call by your side breaks the system. Tap it.</p>
+      <TwoHands top={item.deal.N} bottom={item.deal.S} />
+      <AuctionTable
+        auction={item.auction}
+        pending={false}
+        marks={marks}
+        onCellClick={pick === null ? setPick : undefined}
+        clickable={ours}
+      />
+      {pick !== null && (
+        <>
+          <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
+            <p>
+              <strong>{correct ? 'Found it.' : 'Not that one.'}</strong> The error is {who} {callLabel(wrongCall)}, which would show:{' '}
+              <Rich text={item.wrongMeaning} />.
+            </p>
+            <p>
+              Correct: <CallText call={item.correct} /> — <Rich text={item.correctMeaning} />.
+            </p>
+            <p className="facts">
+              This auction ended in {contractLabel(finalContract(item.auction))}; the system reaches {item.systemContract}.
+            </p>
+          </div>
+          <button className="primary next" onClick={() => onDone({ correct })}>
+            Continue
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
