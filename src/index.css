@@ -1,0 +1,419 @@
+:root {
+  --bg: #0f3d2e;
+  --bg2: #145039;
+  --card: #fbfaf6;
+  --ink: #1b1b1b;
+  --muted: #6b6b6b;
+  --accent: #e8b931;
+  --red: #c8102e;
+  --ok: #1f8a4c;
+  --bad: #c8102e;
+  --radius: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  min-height: 100%;
+  overscroll-behavior: none;
+}
+
+.app {
+  max-width: 520px;
+  margin: 0 auto;
+  min-height: 100dvh;
+  padding: calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 16px);
+}
+
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+}
+
+header h1 {
+  color: #fff;
+  font-size: 30px;
+  letter-spacing: -0.5px;
+}
+.sub {
+  color: #cfe3d8;
+  margin: 2px 0 0;
+}
+
+.card,
+.item,
+.summary,
+.progress section,
+.stats {
+  background: var(--card);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.hero h2 {
+  margin-bottom: 6px;
+}
+.hero p {
+  color: var(--muted);
+  margin: 0 0 14px;
+}
+
+button {
+  font: inherit;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: #e9e7df;
+  color: var(--ink);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:disabled {
+  opacity: 0.3;
+}
+button.primary {
+  background: var(--accent);
+  font-weight: 600;
+  width: 100%;
+  font-size: 17px;
+}
+button.ghost {
+  background: transparent;
+  color: #fff;
+  padding: 6px 8px;
+}
+button.danger {
+  background: var(--bad);
+  color: #fff;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: center;
+}
+.stats div {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  color: var(--muted);
+}
+.big {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.links {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.links button {
+  background: var(--bg2);
+  color: #fff;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #fff;
+}
+.topbar h2 {
+  font-size: 20px;
+}
+.progress-bar {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.progress-bar div {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s;
+}
+.count {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tag {
+  align-self: flex-start;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  background: #e5efe9;
+  color: var(--bg);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-weight: 600;
+}
+.question {
+  font-size: 17px;
+  line-height: 1.35;
+  margin: 0;
+}
+.auction-line {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.red {
+  color: var(--red);
+}
+.black {
+  color: var(--ink);
+}
+
+.hand {
+  background: #fff;
+  border: 1px solid #e3e0d6;
+  border-radius: 10px;
+  padding: 8px 12px;
+}
+.suit-row {
+  display: flex;
+  gap: 10px;
+  font-size: 22px;
+  line-height: 1.45;
+  font-weight: 600;
+}
+.suit-sym {
+  width: 22px;
+  text-align: center;
+}
+.ranks {
+  letter-spacing: 1px;
+}
+.hand-meta {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.option {
+  text-align: left;
+  background: #f1efe8;
+  line-height: 1.3;
+}
+.option.right {
+  background: #d4eedd;
+  outline: 2px solid var(--ok);
+}
+.option.wrong {
+  background: #f6d6db;
+  outline: 2px solid var(--bad);
+}
+
+.feedback {
+  border-radius: 10px;
+  padding: 12px;
+  line-height: 1.4;
+  font-size: 15px;
+}
+.feedback p {
+  margin: 0 0 6px;
+}
+.feedback p:last-child {
+  margin: 0;
+}
+.feedback.ok {
+  background: #e3f4e9;
+}
+.feedback.bad {
+  background: #fbe6e9;
+}
+.facts {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+table.auction {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: center;
+  font-size: 18px;
+}
+table.auction th {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  padding-bottom: 4px;
+  text-transform: uppercase;
+}
+table.auction th.me {
+  color: var(--bg);
+}
+table.auction td {
+  padding: 3px 0;
+  font-weight: 600;
+}
+.call-word {
+  font-weight: 500;
+  font-size: 15px;
+  color: var(--muted);
+}
+.q {
+  display: inline-block;
+  width: 28px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+
+.bidbox {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bidbox .levels,
+.bidbox .strains,
+.bidbox .specials {
+  display: grid;
+  gap: 6px;
+}
+.bidbox .levels {
+  grid-template-columns: repeat(7, 1fr);
+}
+.bidbox .strains {
+  grid-template-columns: repeat(5, 1fr);
+}
+.bidbox .specials {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+.bidbox button {
+  font-size: 20px;
+  font-weight: 700;
+  padding: 10px 0;
+}
+.bidbox .levels button.sel {
+  background: var(--bg);
+  color: #fff;
+}
+.bidbox .pass {
+  background: #cfe8d7;
+}
+.bidbox .dbl {
+  background: #f3c5cb;
+}
+.bidbox .rdbl {
+  background: #c9d7f2;
+}
+
+.summary {
+  text-align: center;
+  align-items: center;
+}
+.summary .big {
+  font-size: 48px;
+  margin: 8px 0;
+}
+
+.progress h3 {
+  font-size: 13px;
+  text-transform: uppercase;
+  color: var(--muted);
+  letter-spacing: 0.6px;
+  margin-bottom: 8px;
+}
+.skill {
+  margin-bottom: 10px;
+}
+.skill-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 15px;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.meter {
+  height: 8px;
+  background: #ebe8df;
+  border-radius: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+}
+.meter div {
+  height: 100%;
+  background: linear-gradient(90deg, #d9a521, var(--ok));
+}
+
+.settings .card h3 {
+  margin-bottom: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --card: #1e2421;
+    --ink: #f1f1ec;
+    --muted: #a4aca7;
+    --red: #ff6b7a;
+  }
+  button {
+    background: #2d3531;
+  }
+  .hand {
+    background: #252c28;
+    border-color: #333b37;
+  }
+  .option {
+    background: #2a312d;
+  }
+  .option.right,
+  .feedback.ok {
+    background: #1d3a29;
+  }
+  .option.wrong,
+  .feedback.bad {
+    background: #3e2025;
+  }
+  .tag {
+    background: #24382d;
+    color: #bfe3cd;
+  }
+  table.auction th.me {
+    color: var(--accent);
+  }
+  .bidbox .pass {
+    background: #23402e;
+  }
+  .bidbox .dbl {
+    background: #4a2329;
+  }
+  .bidbox .rdbl {
+    background: #243453;
+  }
+  .meter {
+    background: #2d3531;
+  }
+}
