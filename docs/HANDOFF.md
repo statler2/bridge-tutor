@@ -1,0 +1,101 @@
+# Bridge Tutor: handoff
+
+*Last updated 2026-12-13.*
+
+## The user and what they want
+- An **intermediate** player who wants a standalone iPhone tutor for **2/1 Game Force (Standard American)**.
+- The app must **adapt to their level**, and its practice should be **varied**: quizzes, puzzles, bidding decisions, whole auctions and playing hands.
+- Delivery is an **installable web app (PWA)** on **GitHub Pages**. There's no Mac, so no native build.
+- **Baseline system:**
+  - 15–17 1NT, Stayman, Jacoby and Texas transfers
+  - Forcing 1NT, Jacoby 2NT, splinters
+  - Strong 2♣, weak twos, RKCB 1430
+  - Negative doubles, takeout doubles, DONT
+- **Assess, then introduce** (not built yet): new minor forcing, fourth suit forcing (GF), Michaels, Unusual 2NT, Lebensohl, support doubles, Gerber, inverted minors, Drury, cue-bid raises. A short probe checks each one: if the user knows it, it's unlocked; if not, it becomes a lesson.
+- **Deferred:** a convention-card editor and importing PBN/LIN hands. The rule `convention` tags already make the editor cheap to add.
+- **Optional AI:** the user pastes their own Claude API key in Settings for richer explanations. The engine stays the source of truth.
+- **Sessions:** a short daily mix of about 8 problems, with spaced repetition of mistakes.
+
+## Status
+
+### Done
+**Milestone 1 (foundation)**
+- Card, auction and scoring model, and the constrained deal generator.
+- The bidding system as rule tables.
+- Problem types: concept quiz, "what's your call?", and hand evaluation.
+- Per-skill ratings, spaced repetition, the session planner, placement test, skill map, offline PWA and dark mode.
+
+**Milestone 2 (whole auctions)**
+- The robot bidder in `src/engine/robot.ts`:
+  - Monte Carlo inference of what each call shows.
+  - General logic that places the contract when no rule covers the auction.
+  - RKCB 1430.
+- New rules (`continuations.ts`, `competitive.ts`):
+  - Opener's rebids after one-level responses.
+  - Opener's replies to Jacoby 2NT.
+  - Responder after the forcing 1NT, and follow-ups after Stayman and transfers.
+  - Weak-two feature replies.
+  - Advancing overcalls, defence to preempts, and balancing.
+- New problem types: whole auction with a robot partner, explain the auction, and spot the error. Heavy problems are built just before they're shown.
+
+**Tests:** 166 Vitest tests pass. On 300 random deals the robots bid game on 19 of the 21 deals where North-South had 26+ points and a major fit. Playwright runs in iPhone 15 emulation finish with no console errors.
+
+### Next: Milestone 3 (card play)
+1. A double-dummy solver in a Web Worker, `src/engine/play/dds.ts`: alpha-beta search with a transposition table, or a WASM port of DDS if one is available on npm under a suitable licence.
+2. Opening-lead problems: the hand plus the robot auction, with each lead scored double-dummy.
+3. About 40 hand-written declarer puzzles: finesses, entries, ruffing, counting, safety plays, elimination, and a squeeze at stretch level.
+4. Full declarer play against robot defenders, who use single-dummy Monte Carlo over layouts consistent with the auction. Includes hints, undo in practice mode, and a trick-by-trick review.
+5. A PlayTable UI component: four seats, tap to play.
+
+### Later
+- **Milestone 4:** assess-then-introduce for the optional conventions, a convention-card toggle screen, and a better placement test that picks each question from the previous answers.
+- **Milestone 5:** optional Claude API explanations (check the current model id first), backup export/import, haptics, and an accessibility pass.
+
+## Architecture (`src/`)
+
+**`engine/`**
+- `cards.ts`: cards, hands and evaluation (HCP, losing-trick count, support points).
+- `auction.ts`: calls, legality, contract resolution, scoring.
+- `dealer.ts`: seeded RNG and constrained deals.
+- `system/*.ts`: the rules.
+- `bidder.ts`: pattern matching and the rule cache.
+- `robot.ts`:
+  - `decide()` tries RKCB first, then the highest-priority rule, then the general fallback logic.
+  - `runAuction()` lets robots bid any or all seats to the end.
+  - `picture()` and `showsOf()` give the inference.
+
+**`content/`**
+- `quiz.ts`: about 30 hand-written questions.
+- `items.ts`: the problem model, the "what's your call?" scenarios, evaluation problems, and `itemFromId`.
+- `auctions.ts`: whole-auction, explain and spot generators.
+- `skills.ts`: the skill catalogue.
+
+**`adaptive/`**
+- `rating.ts`: Elo-style per-skill ratings, starting at 1100 and targeting 75% success.
+- `srs.ts`: review intervals of 1, 3, 7, 16 and 35 days.
+- `composer.ts`: plans each session.
+
+**`state/store.ts`:** Zustand state persisted to localStorage. Dexie is installed but not used yet.
+
+**`ui/`:**
+- `ItemView.tsx` and `AuctionViews.tsx`: one view per problem type.
+- `components/Cards.tsx`: hand display, auction table and bidding box.
+- `App.tsx`: the screens.
+
+### Rule pattern syntax
+- Context keys look like `W:1S P 2C P` (we opened) or `T:1H` (they opened). `-` means nothing has been bid yet.
+- Suit variables: `M` = a major, `m` = a minor, `x`, `Y` and `Z` = any suit that isn't already bound, `O` = the other major.
+- Higher `priority` wins when several rules match.
+
+## Gotchas
+- Robot inference is seeded per auction prefix, so keep it deterministic. Problem ids must rebuild identically, and that's tested.
+- The robot fallback logic must never choose a forced 4NT. In inference, when two calls disagree, the earlier call's picture wins.
+- Generating an item takes about 200–300 ms in the browser on a warm cache, measured in Chromium emulation, not on a real iPhone. Move generation to a Web Worker if it feels slow on the device.
+- This session's GitHub proxy blocks API calls for Actions and Pages, so the user has to check deploy runs in the GitHub web UI.
+- Pages source is set to **GitHub Actions**. A push to `main` deploys.
+
+## Known limitations
+- Contracts are judged against the system's auction, not a double-dummy par result. The solver is coming in Milestone 3.
+- Robots are basic in long competitive auctions and deep slam sequences: no control cue bids, and no queen or king asks.
+- An off-system user bid is treated as natural.
+- A flat 4-3-3-3 with 10+ HCP opposite 1NT bids 3NT rather than Stayman. That's a style choice; consider making it a setting.
