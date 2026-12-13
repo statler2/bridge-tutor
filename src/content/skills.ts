@@ -1,7 +1,7 @@
 export interface Skill {
   id: string;
   name: string;
-  group: 'Openings' | 'Uncontested' | '2/1 core' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation';
+  group: 'Openings' | 'Uncontested' | '2/1 core' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation' | 'Card play';
   blurb: string;
 }
 
@@ -28,6 +28,9 @@ export const SKILLS: Skill[] = [
   { id: 'competitive-responses', name: 'Responding in competition', group: 'Competitive', blurb: 'Raises and notrump after interference.' },
   { id: 'dont', name: 'DONT', group: 'Competitive', blurb: 'Interfering over their 1NT, and advancing.' },
   { id: 'hand-evaluation', name: 'Hand evaluation', group: 'Evaluation', blurb: 'HCP, losing-trick count, support points.' },
+  { id: 'opening-leads', name: 'Opening leads', group: 'Card play', blurb: 'Choosing the suit and the card against suit and notrump contracts.' },
+  { id: 'declarer-technique', name: 'Declarer technique', group: 'Card play', blurb: 'Finesses, entries, ruffing, safety plays, endplays and squeezes.' },
+  { id: 'declarer-play', name: 'Playing a hand', group: 'Card play', blurb: 'Whole deals as declarer against robot defenders.' },
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));

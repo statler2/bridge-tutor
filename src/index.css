@@ -492,3 +492,282 @@ table.auction td.hl {
   table.auction td.hl { background: #4a3f1c; }
   table.auction td.tap { background: rgba(255,255,255,0.06); }
 }
+
+/* ---- card play ---- */
+button.link {
+  background: none;
+  padding: 4px 0;
+  color: var(--bg2);
+  text-decoration: underline;
+  font-size: 15px;
+  align-self: flex-start;
+}
+.small {
+  font-size: 13px;
+}
+.tap-hand {
+  padding: 3px 8px;
+}
+.tap-hand .suit-row {
+  align-items: center;
+  line-height: 1.2;
+  min-height: 31px;
+  font-size: 18px;
+}
+.tap-hand .ranks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  letter-spacing: 0;
+}
+.pc {
+  min-width: 27px;
+  height: 29px;
+  padding: 0 3px;
+  font-size: 18px;
+  font-weight: 600;
+  border-radius: 7px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.pc:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.pc.can {
+  background: #fff8e0;
+  border-color: var(--accent);
+}
+.pc.hint {
+  background: #fbe08a;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.pc.right {
+  background: #d4eedd;
+  border-color: var(--ok);
+  color: var(--ink);
+}
+.pc.wrong {
+  background: #f6d6db;
+  border-color: var(--bad);
+  color: var(--ink);
+}
+.play-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 600;
+  font-size: 17px;
+}
+.tally {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.puzzle-title {
+  margin: 0;
+  font-size: 19px;
+}
+.intro {
+  margin: 0;
+  line-height: 1.35;
+  font-size: 15px;
+}
+.item.play {
+  gap: 8px;
+}
+.auction-details summary {
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+.table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.table .hand-label {
+  margin-bottom: 2px;
+}
+.mid {
+  display: grid;
+  grid-template-columns: 1fr 128px 1fr;
+  gap: 6px;
+  align-items: center;
+}
+.opp {
+  font-size: 13px;
+  text-align: center;
+  border-radius: 10px;
+  padding: 6px 2px;
+  background: rgba(0, 0, 0, 0.04);
+}
+.opp.to-move {
+  outline: 2px solid var(--accent);
+}
+.opp .hand {
+  padding: 4px;
+  text-align: left;
+}
+.opp .suit-row {
+  font-size: 13px;
+  gap: 3px;
+  line-height: 1.3;
+}
+.opp .suit-sym {
+  width: 12px;
+}
+.opp-count {
+  color: var(--muted);
+}
+.trick {
+  position: relative;
+  height: 112px;
+  border-radius: 12px;
+  background: var(--bg2);
+}
+.spot {
+  position: absolute;
+}
+.spot-N {
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.spot-S {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.spot-W {
+  left: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.spot-E {
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.card-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 38px;
+  background: #fff;
+  border-radius: 5px;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.05;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+}
+.card-face.red {
+  color: #c8102e;
+}
+.card-face.black {
+  color: #1b1b1b;
+}
+.card-face.dim {
+  opacity: 0.55;
+}
+.spot.won .card-face {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.play-tools {
+  display: flex;
+  gap: 8px;
+}
+.play-tools button {
+  flex: 1;
+}
+.lead-table {
+  margin: 8px 0;
+}
+.lead-row {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 18px;
+  font-weight: 600;
+}
+.lead-cell {
+  padding: 1px 5px;
+  border-radius: 5px;
+}
+.lead-cell sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 1px;
+}
+.lead-cell.best {
+  background: #c6e9d2;
+}
+.deal-diagram {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-areas: 'n n' 'w e' 's s';
+  gap: 6px;
+  margin-top: 6px;
+}
+.deal-diagram .dd-N {
+  grid-area: n;
+  justify-self: center;
+}
+.deal-diagram .dd-W {
+  grid-area: w;
+}
+.deal-diagram .dd-E {
+  grid-area: e;
+}
+.deal-diagram .dd-S {
+  grid-area: s;
+  justify-self: center;
+}
+.deal-diagram .suit-row {
+  font-size: 16px;
+  line-height: 1.3;
+}
+.review {
+  margin-top: 6px;
+}
+.review-trick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 15px;
+  padding: 2px 0;
+}
+.rv small {
+  color: var(--muted);
+  font-size: 10px;
+  margin-right: 1px;
+}
+.rv.ns {
+  font-weight: 600;
+}
+.rv.bad {
+  color: var(--bad);
+}
+.rv.bad sup {
+  font-size: 11px;
+}
+@media (prefers-color-scheme: dark) {
+  .pc.can {
+    background: #3a3520;
+  }
+  .pc.hint {
+    background: #6b5a1c;
+  }
+  .opp {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  .lead-cell.best {
+    background: #1d3a29;
+  }
+  button.link {
+    color: #bfe3cd;
+  }
+}

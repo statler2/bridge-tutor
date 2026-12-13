@@ -4,6 +4,9 @@
 import { type Item, SCENARIOS, generateCallItem, generateEvalItem, itemFromId, quizItem } from '../content/items';
 import { generateAuctionItem, generateExplainItem, generateSpotItem } from '../content/auctions';
 import { QUIZ } from '../content/quiz';
+import { PUZZLES } from '../content/puzzles';
+import { isPlayHeavy, puzzleItem } from '../content/play';
+import { run } from '../engine/play/client';
 import { SKILLS } from '../content/skills';
 import { START_RATING, type SkillRating, targetDifficulty } from './rating';
 import { type SrsCard, dueCards } from './srs';
@@ -11,8 +14,16 @@ import { type SrsCard, dueCards } from './srs';
 export interface Planned {
   /** format label shown while building */
   label: string;
-  build: () => Item | null;
+  build: () => Item | null | Promise<Item | null>;
+  /** built off the main thread, so it can be started early (while the previous item is shown) */
+  background?: boolean;
 }
+
+/** Card-play skills built by the play worker rather than as quick items. */
+const HEAVY_SKILLS = new Set(['auctions', 'opening-leads', 'declarer-play']);
+
+/** Build a lead or whole-hand item in the play worker. */
+const buildHeavy = (id: string) => run('buildItem', id) as Promise<Item | null>;
 
 export interface ComposeInput {
   ratings: Record<string, SkillRating>;
@@ -30,7 +41,7 @@ const seed = (rng: () => number) => Math.floor(rng() * 1e9);
 function skillWeights(ratings: Record<string, SkillRating>): { id: string; w: number }[] {
   const rs = SKILLS.map((s) => rating(ratings, s.id));
   const avg = rs.reduce((a, b) => a + b, 0) / rs.length;
-  return SKILLS.filter((s) => s.id !== 'auctions').map((s) => {
+  return SKILLS.filter((s) => !HEAVY_SKILLS.has(s.id)).map((s) => {
     const r = ratings[s.id];
     const gap = Math.max(0, avg - (r?.r ?? START_RATING)) / 100;
     const uncertainty = 1 / Math.sqrt((r?.n ?? 0) + 1);
@@ -62,6 +73,13 @@ export function itemForSkill(skill: string, difficulty: number, seen: Record<str
     options.push({ make: () => generateCallItem(sc, seed(rng)), d: sc.difficulty + 50 });
   }
   if (skill === 'hand-evaluation') options.push({ make: () => generateEvalItem(seed(rng)), d: 900 });
+  if (skill === 'declarer-technique')
+    for (const p of PUZZLES) {
+      const id = `pz:${p.id}`;
+      const recency = seen[id] ? (Date.now() - seen[id]) / 86_400_000 : 99;
+      if (recency < 7) continue;
+      options.push({ make: () => puzzleItem(p.id), d: p.difficulty });
+    }
   if (!options.length) return null;
   const scored = options.map((o) => ({ ...o, w: 1 / (1 + Math.abs(o.d - difficulty) / 120) }));
   for (let i = 0; i < 4; i++) {
@@ -75,7 +93,28 @@ const LABEL: Record<string, string> = {
   auction: 'Dealing a hand to bid…',
   explain: 'Building an auction…',
   spot: 'Building an auction…',
+  lead: 'Dealing an opening-lead problem…',
+  hand: 'Dealing a hand to play…',
 };
+
+/** One card-play slot: an opening lead, a declarer puzzle or a whole hand. */
+function cardPlaySlot(input: ComposeInput, rng: () => number): Planned {
+  const w = (id: string) => 0.5 + Math.max(0, START_RATING + 100 - rating(input.ratings, id)) / 200 + 1 / Math.sqrt((input.ratings[id]?.n ?? 0) + 1);
+  const pick = pickWeighted(
+    [
+      { k: 'lead', w: w('opening-leads') },
+      { k: 'puzzle', w: w('declarer-technique') },
+      { k: 'hand', w: w('declarer-play') },
+    ],
+    rng,
+  ).k;
+  if (pick === 'puzzle') {
+    const d = targetDifficulty(rating(input.ratings, 'declarer-technique'), 0.75);
+    return { label: '', build: () => itemForSkill('declarer-technique', d, input.seen, rng) };
+  }
+  const id = `${pick}:${seed(rng)}`;
+  return { label: LABEL[pick], build: () => buildHeavy(id), background: true };
+}
 
 export function composeSession(input: ComposeInput): Planned[] {
   const rng = input.rng ?? Math.random;
@@ -87,7 +126,7 @@ export function composeSession(input: ComposeInput): Planned[] {
     const order = [...SKILLS].filter((s) => s.id !== 'auctions').sort(() => rng() - 0.5);
     // skills without quick items (e.g. preempts) fall through to the next skill in the shuffle
     let k = 0;
-    for (let n = 0; n < size - 2; n++)
+    for (let n = 0; n < size - 3; n++)
       plan.push(
         quick(() => {
           while (k < order.length) {
@@ -99,11 +138,17 @@ export function composeSession(input: ComposeInput): Planned[] {
       );
     plan.splice(4, 0, { label: LABEL.explain, build: () => generateExplainItem(seed(rng)) });
     plan.push({ label: LABEL.auction, build: () => generateAuctionItem(seed(rng), 'game') });
+    const leadId = `lead:${seed(rng)}`;
+    plan.splice(7, 0, { label: LABEL.lead, build: () => buildHeavy(leadId), background: true });
     return plan;
   }
 
   // 1. up to two due reviews
   for (const card of dueCards(input.srs).slice(0, 2)) {
+    if (isPlayHeavy(card.id)) {
+      plan.push({ label: card.id.startsWith('lead') ? LABEL.lead : LABEL.hand, build: () => buildHeavy(card.id), background: true });
+      continue;
+    }
     const heavy = /^(auc-|exp:|spot:)/.test(card.id);
     plan.push({ label: heavy ? LABEL.auction : '', build: () => itemFromId(card.id) });
   }
@@ -118,7 +163,7 @@ export function composeSession(input: ComposeInput): Planned[] {
 
   // 3. skill-targeted quick items; the last one is a stretch
   const weights = skillWeights(input.ratings);
-  const quickCount = Math.max(1, size - plan.length - formats.length);
+  const quickCount = Math.max(1, size - plan.length - formats.length - 1);
   for (let i = 0; i < quickCount; i++) {
     const s = pickWeighted(weights, rng);
     const stretch = i === quickCount - 1;
@@ -127,6 +172,7 @@ export function composeSession(input: ComposeInput): Planned[] {
   }
   // interleave the format slots so they don't bunch up
   plan.splice(Math.min(plan.length, 3), 0, formats[1]);
+  plan.splice(Math.min(plan.length, 5), 0, cardPlaySlot(input, rng));
   plan.push(formats[0]);
   return plan.slice(0, Math.max(size, plan.length));
 }

@@ -1,20 +1,38 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Planned, composeSession } from './adaptive/composer';
 import { levelName, START_RATING } from './adaptive/rating';
 import { dueCards } from './adaptive/srs';
-import type { Item } from './content/items';
+import { type Item, itemFromId } from './content/items';
+import { isPlayHeavy } from './content/play';
+import { run } from './engine/play/client';
 import { SKILLS } from './content/skills';
 import { overallRating, useStore } from './state/store';
 import { ItemView } from './ui/ItemView';
 
 type Screen = { name: 'home' } | { name: 'session'; items: Planned[]; placement: boolean } | { name: 'progress' } | { name: 'settings' };
 
+/** `#item=<id>` opens a one-problem session (handy for sharing and testing a problem). */
+function linkedItem(): Screen | null {
+  const m = /^#item=(.+)$/.exec(location.hash);
+  if (!m) return null;
+  const id = decodeURIComponent(m[1]);
+  const build = () => (isPlayHeavy(id) ? (run('buildItem', id) as Promise<Item | null>) : itemFromId(id));
+  return { name: 'session', placement: false, items: [{ label: 'Building…', build }] };
+}
+
 export default function App() {
-  const [screen, setScreen] = useState<Screen>({ name: 'home' });
+  const [screen, setScreen] = useState<Screen>(() => linkedItem() ?? { name: 'home' });
   return (
     <div className="app">
       {screen.name === 'home' && <Home go={setScreen} />}
-      {screen.name === 'session' && <Session items={screen.items} placement={screen.placement} exit={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'session' && <Session
+          items={screen.items}
+          placement={screen.placement}
+          exit={() => {
+            if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+            setScreen({ name: 'home' });
+          }}
+        />}
       {screen.name === 'progress' && <Progress back={() => setScreen({ name: 'home' })} />}
       {screen.name === 'settings' && <Settings back={() => setScreen({ name: 'home' })} />}
     </div>
@@ -40,7 +58,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
       {!st.placed ? (
         <section className="card hero">
           <h2>Find your level</h2>
-          <p>Twelve problems across the system — bidding decisions, concepts, reading auctions and a full deal with a robot partner. After this, every session adapts to you.</p>
+          <p>Twelve problems across the system — bidding decisions, concepts, reading auctions, a full deal with a robot partner and an opening lead. After this, every session adapts to you.</p>
           <button className="primary" onClick={() => start(true)}>
             Start placement
           </button>
@@ -85,20 +103,39 @@ function Session({ items, placement, exit }: { items: Planned[]; placement: bool
   const [score, setScore] = useState(0);
   const [answered, setAnswered] = useState(0);
   const [built, setBuilt] = useState<{ i: number; item: Item | null } | null>(null);
+  // background (worker-built) items are started one step early
+  const early = useRef(new Map<number, Promise<Item | null>>());
+  useEffect(() => {
+    const next = items[i + 1];
+    if (next?.background && !early.current.has(i + 1)) early.current.set(
+        i + 1,
+        Promise.resolve()
+          .then(() => next.build())
+          .catch((e) => {
+            console.error(e);
+            return null;
+          }),
+      );
+  }, [i, items]);
   useEffect(() => {
     if (i >= items.length) return;
     // let the "building" message paint before the robots think
-    const t = setTimeout(() => {
+    let live = true;
+    const t = setTimeout(async () => {
       let item: Item | null = null;
       try {
-        item = items[i].build();
+        item = await (early.current.get(i) ?? items[i].build());
       } catch (e) {
         console.error(e);
       }
+      if (!live) return;
       if (!item) setI((x) => x + 1);
       else setBuilt({ i, item });
     }, 30);
-    return () => clearTimeout(t);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   }, [i, items]);
   if (i >= items.length) {
     return (

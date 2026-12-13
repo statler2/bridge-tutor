@@ -38,14 +38,21 @@
   - Advancing overcalls, defence to preempts, and balancing.
 - New problem types: whole auction with a robot partner, explain the auction, and spot the error. Heavy problems are built just before they're shown.
 
-**Tests:** 166 Vitest tests pass. On 300 random deals the robots bid game on 19 of the 21 deals where North-South had 26+ points and a major fit. Playwright runs in iPhone 15 emulation finish with no console errors.
+**Milestone 3 (card play)**
+- Our own double-dummy solver, `src/engine/play/dds.ts` (no WASM dependency). It runs in a Web Worker (`client.ts` → `worker.ts` → `tasks.ts`; inline fallback where workers are missing, e.g. tests).
+- Opening-lead problems (`lead:<seed>`): South's hand and the robot auction; East declares. Every lead is scored double dummy; the textbook lead (`leads.ts`) must be one of the best and some other suit must be worse, or the deal is rejected.
+- 38 declarer puzzles (`pz:<id>`): 22 distinct themes plus 16 suit-renamed variants, each verified double dummy (see "Puzzle pipeline").
+- Whole hands (`hand:<seed>`): South declares a robot-bid contract that makes double dummy with at most one trick to spare. Robot defenders (`defender.ts`) lead by the book, then play single-dummy Monte Carlo over layouts consistent with the auction and with shown-out suits. Hint (double-dummy best cards), undo, claim (credits declarer with the double-dummy result from that point) and a trick-by-trick review marking each declarer-side card that cost tricks. Hints or undo turn the hand into practice (recorded as not correct).
+- Puzzles use double-dummy defenders and stop once the result is settled; "Try again" is allowed, but only the first attempt is rated.
+- New "Card play" skills: `opening-leads`, `declarer-technique`, `declarer-play`. Each session has one card-play slot (lead, puzzle or hand, weighted towards the weakest of the three); the placement test includes one lead problem. Worker-built items are prefetched while the previous problem is on screen.
+- `#item=<id>` in the URL opens a one-problem session (for testing and sharing a problem).
 
-### Next: Milestone 3 (card play)
-1. A double-dummy solver in a Web Worker, `src/engine/play/dds.ts`: alpha-beta search with a transposition table, or a WASM port of DDS if one is available on npm under a suitable licence.
-2. Opening-lead problems: the hand plus the robot auction, with each lead scored double-dummy.
-3. About 40 hand-written declarer puzzles: finesses, entries, ruffing, counting, safety plays, elimination, and a squeeze at stretch level.
-4. Full declarer play against robot defenders, who use single-dummy Monte Carlo over layouts consistent with the auction. Includes hints, undo in practice mode, and a trick-by-trick review.
-5. A PlayTable UI component: four seats, tap to play.
+**Tests:** 212 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
+
+### Next
+- Check solver speed on a real iPhone. In Node, a full notrump deal averages ~0.75 s (worst ~4–5 s); suit contracts ~0.3 s. Robot defenders cap their sampling with a node budget (`DEFAULT_BUDGET` in `defender.ts`, ≥2 layouts), so an early notrump defender card takes up to ~2 s in Node. Lower the budget if the phone feels sluggish.
+- More puzzle themes (the specs for an unblock, a Bath coup and a count-based squeeze were dropped because their trap lines still worked; see `scripts/puzzle-specs.ts`).
+- Defender play: signalling and discarding conventions are not modelled; the robots just optimise double-dummy tricks over sampled layouts.
 
 ### Later
 - **Milestone 4:** assess-then-introduce for the optional conventions, a convention-card toggle screen, and a better placement test that picks each question from the previous answers.
@@ -64,7 +71,14 @@
   - `runAuction()` lets robots bid any or all seats to the end.
   - `picture()` and `showsOf()` give the inference.
 
+**`engine/play/`**
+- `dds.ts`: the double-dummy solver. Null-window alpha-beta ("can NS take ≥ n?") inside a binary search; moves are generated per run of equivalent cards; quick-trick lower bounds; a partition-search transposition table at trick starts (entries record only the top cards that mattered, so they match many positions); best-move hints. `solve()` returns NS tricks remaining (the trick in progress included); `analyse()` values every legal card.
+- `game.ts`: `PlayState` (deal, trump, declarer, optional first leader, cards played) and helpers (tricks, legal cards, score, undo).
+- `leads.ts`: textbook opening leads with a reason. `defender.ts`: double-dummy defence (puzzles) and Monte Carlo robot defence (hands).
+- `client.ts` / `worker.ts` / `tasks.ts`: the worker job runner; `run('defend', …)`, `run('buildItem', id)`, etc.
+
 **`content/`**
+- `play.ts`: lead, puzzle and whole-hand items. `puzzles.ts` is **generated** — edit `scripts/puzzle-specs.ts` and run `npm run puzzles`.
 - `quiz.ts`: about 30 hand-written questions.
 - `items.ts`: the problem model, the "what's your call?" scenarios, evaluation problems, and `itemFromId`.
 - `auctions.ts`: whole-auction, explain and spot generators.
@@ -78,9 +92,12 @@
 **`state/store.ts`:** Zustand state persisted to localStorage. Dexie is installed but not used yet.
 
 **`ui/`:**
-- `ItemView.tsx` and `AuctionViews.tsx`: one view per problem type.
+- `ItemView.tsx`, `AuctionViews.tsx` and `PlayViews.tsx` (lead problems, the play table, review): one view per problem type.
 - `components/Cards.tsx`: hand display, auction table and bidding box.
 - `App.tsx`: the screens.
+
+### Puzzle pipeline
+`scripts/puzzle-specs.ts` holds each puzzle: North-South hands (and any defender cards that matter), the lead, the trick target, text, plus a *key* line that must work and a *trap* line that must fail. `npm run puzzles [id]` deals the unspecified defender cards from seeds until the deal checks out double dummy (target exactly reached, unless `loose`; key ≥ target; trap < target) and writes `src/content/puzzles.ts`. `DEBUG=1` prints failing seeds. Line syntax: `CK` play exactly, `*` declarer's double-dummy best, `~CK` play if legal, `^CK` play if that hand is on lead; defenders always reply double dummy. `variant()` makes suit-renamed copies (text included).
 
 ### Rule pattern syntax
 - Context keys look like `W:1S P 2C P` (we opened) or `T:1H` (they opened). `-` means nothing has been bid yet.
@@ -90,12 +107,14 @@
 ## Gotchas
 - Robot inference is seeded per auction prefix, so keep it deterministic. Problem ids must rebuild identically, and that's tested.
 - The robot fallback logic must never choose a forced 4NT. In inference, when two calls disagree, the earlier call's picture wins.
+- Card-play items and robot card play always go through `run()` (the worker); never call the solver on the main thread in the app.
 - Generating an item takes about 200–300 ms in the browser on a warm cache, measured in Chromium emulation, not on a real iPhone. Move generation to a Web Worker if it feels slow on the device.
 - This session's GitHub proxy blocks API calls for Actions and Pages, so the user has to check deploy runs in the GitHub web UI.
 - Pages source is set to **GitHub Actions**. A push to `main` deploys.
 
 ## Known limitations
-- Contracts are judged against the system's auction, not a double-dummy par result. The solver is coming in Milestone 3.
+- Bidding contracts are still judged against the system's auction, not double-dummy par; the solver could now support that.
+- Robot defenders use a node budget, and node counts depend on the solver's cache, so replaying a position can occasionally get a different (equally reasonable) defender card.
 - Robots are basic in long competitive auctions and deep slam sequences: no control cue bids, and no queen or king asks.
 - An off-system user bid is treated as natural.
 - A flat 4-3-3-3 with 10+ HCP opposite 1NT bids 3NT rather than Stayman. That's a style choice; consider making it a setting.

@@ -6,8 +6,11 @@ import { type Rng, seededRng, shuffle } from '../engine/dealer';
 import { FORCING_LABEL } from '../engine/system/types';
 import { QUIZ, type QuizItem } from './quiz';
 import { type AuctionItem, type ExplainItem, type SpotItem, generateAuctionItem, generateExplainItem, generateSpotItem } from './auctions';
+import { type LeadItem, type PlayItem, puzzleItem } from './play';
 
 export type Item =
+  | LeadItem
+  | PlayItem
   | AuctionItem
   | ExplainItem
   | SpotItem
@@ -238,9 +241,15 @@ export function quizItem(q: QuizItem): Item {
   return { kind: 'quiz', ...q };
 }
 
-/** Rebuild any item from its id (used for spaced-repetition reviews). */
+/**
+ * Rebuild any item from its id (used for spaced-repetition reviews). Opening-lead and
+ * whole-hand items (`lead:`, `hand:`) need the double-dummy solver: build those with
+ * `buildPlayItem` (engine/play/tasks.ts), in the play worker in the app.
+ */
 export function itemFromId(id: string): Item | null {
   const [base, seedStr] = id.split(':');
+  if (base === 'pz') return puzzleItem(seedStr);
+  if (base === 'lead' || base === 'hand') return null;
   const seed = Number(seedStr);
   if (base.startsWith('eval-')) return generateEvalItem(seed);
   if (base.startsWith('auc-')) return generateAuctionItem(seed, base.slice(4) as Parameters<typeof generateAuctionItem>[1]);
