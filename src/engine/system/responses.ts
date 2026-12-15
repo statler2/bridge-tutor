@@ -8,6 +8,9 @@ import { between, bidVar, fixed, hasFourCardMajor } from './helpers';
 const R_MAJOR = ['W:1M P'];
 const R_MINOR = ['W:1m P'];
 
+/** 1♥ – 2♠ is a jump shift, not a 2/1 response. */
+const notJumpShift = (c: RuleCtx) => !(c.b.M === 'H' && c.b.Y === 'S');
+
 const sup = (h: Hand, ctx: RuleCtx, v = 'M') => suitLength(h, ctx.b[v]);
 
 /** Splinter: which side suit is short (prefer singleton/void in lowest-ranked). */
@@ -266,6 +269,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: (h, c) => suitLength(h, c.b.Y) >= (c.b.Y === 'H' ? 3 : 4) && suitLength(h, c.b.M) < 6,
     call: bidVar(3, 'Y'),
     meaning: 'Raise of partner’s 2/1 suit: support ({Y}), game forcing — slam interest possible',
@@ -277,6 +281,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: (h, c) => suitLength(h, c.b.M) >= 6,
     call: bidVar(2, 'M'),
     meaning: '6+ {M} (any strength — the auction is already game forcing)',
@@ -288,6 +293,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: (h, c) => newSuitAfter21(h, c.b.M, c.b.Y) !== null,
     call: (h, c) => newSuitAfter21(h, c.b.M, c.b.Y)!,
     meaning: 'New suit: 4+ cards, natural, game forcing (no extra values promised)',
@@ -299,6 +305,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: (h) => isBalanced(h) && between(h, 12, 14),
     call: fixed(bid(2, 'N')),
     meaning: 'Balanced minimum (12–14), stoppers in the unbid suits',
@@ -310,6 +317,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: (h) => isBalanced(h) && between(h, 18, 19),
     call: fixed(bid(3, 'N')),
     meaning: 'Balanced 18–19 (2NT would show a balanced minimum)',
@@ -321,6 +329,7 @@ export const RESPONSES: Rule[] = [
     convention: 'core',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
+    when: notJumpShift,
     hand: () => true,
     call: bidVar(2, 'M'),
     meaning: 'Default rebid: repeats {M}; in 2/1 this is a waiting bid with nothing better',

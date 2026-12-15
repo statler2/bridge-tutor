@@ -37,6 +37,11 @@ function advanceSuit(h: Hand, opened: Suit): Suit {
 }
 
 const ov = (c: RuleCtx) => c.b.x;
+/** Partner's overcall was a simple one, not a weak jump (e.g. 1♣ – 2♦ is a jump). */
+const simpleOvercall = (c: RuleCtx) => {
+  const overcall = c.key?.split(':')[1]?.trim().split(/\s+/)[1];
+  return !overcall || overcall[0] === '1' || RANK[c.b.Y] < RANK[c.b.x];
+};
 /** Defence to preempts: 2♣ is strong, not a weak two. */
 const notStrong2C = (c: RuleCtx) => c.b.x !== 'C';
 
@@ -181,6 +186,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    when: simpleOvercall,
     hand: (h, c) => L(h, c.b.Y) >= 3 && hcp(h) >= 11,
     call: (_h, c) => bid(2, c.b.x),
     meaning: 'Cue bid: limit raise or better in partner’s suit',
@@ -203,6 +209,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    when: simpleOvercall,
     hand: (h, c) => L(h, c.b.Y) >= 3 && between(h, 6, 10),
     call: (_h, c) => {
       const lvl = c.b.Y && RANK[c.b.Y] > RANK[c.b.x] ? 2 : 3;
@@ -211,6 +218,18 @@ export const COMPETITIVE: Rule[] = [
     meaning: 'Simple raise of the overcall: 3+ support, 6–10',
     forcing: 'NF',
     priority: 74,
+  },
+  {
+    id: 'advo-wjo-raise',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 2Y P'],
+    when: (c) => !simpleOvercall(c),
+    hand: (h, c) => L(h, c.b.Y) >= 3 && hcp(h) <= 14,
+    call: (_h, c) => bid(3, c.b.Y),
+    meaning: 'Raise of partner’s weak jump overcall: 3+ support, preemptive (not invitational)',
+    forcing: 'NF',
+    priority: 68,
   },
   {
     id: 'advo-1NT',

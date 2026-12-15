@@ -51,3 +51,21 @@ describe('strong 2♣ is not a weak two', () => {
     expect(opts.some((o) => /No fit, no game/.test(o.meaning))).toBe(false);
   });
 });
+
+describe('patterns that catch the wrong sequence', () => {
+  const ids = (dealer: 'N' | 'E' | 'S' | 'W', calls: string, hand = 'AQ73.KJ98.J95.T9') =>
+    contextOptions({ dealer, calls: parseCalls(calls) }, parseHand(hand)).map((o) => o.rule.id);
+  it('1♥ – 2♠ is a jump shift, not a 2/1 response', () => {
+    expect(ids('S', '1H P 2S P').filter((id) => id.startsWith('o21-'))).toEqual([]);
+    expect(ids('S', '1S P 2H P').some((id) => id.startsWith('o21-'))).toBe(true);
+  });
+  it('advancing a weak jump overcall is not a cue-bid raise or a simple raise', () => {
+    // LHO opens 1♣, partner jumps to 2♥ (weak)
+    const after = ids('W', '1C 2H P', 'K73.Q98.J952.T93');
+    expect(after).not.toContain('advo-cue');
+    expect(after).not.toContain('advo-raise');
+    expect(after).toContain('advo-wjo-raise');
+    // a simple two-level overcall still gets them
+    expect(ids('W', '1S 2H P', 'K73.Q98.J952.T93')).toContain('advo-raise');
+  });
+});
