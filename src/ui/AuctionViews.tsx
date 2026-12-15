@@ -4,7 +4,7 @@ import { roleName } from '../content/auctions';
 import { SKILL_BY_ID } from '../content/skills';
 import { type Auction, type Call, callLabel, contractLabel, finalContract, isComplete, nextToCall, sameCall } from '../engine/auction';
 import { decide } from '../engine/robot';
-import { AuctionTable, BiddingBox, CallText, HandView, Rich, TwoHands } from './components/Cards';
+import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich, TwoHands } from './components/Cards';
 
 type Done = (o: { correct: boolean }) => void;
 
@@ -60,10 +60,10 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
           <div className="robot-note">
             {last && !sameCall(last.mine, last.system) ? (
               <>
-                System would bid <CallText call={last.system} /> here.
+                The book bid here was <CallText call={last.system} />.
               </>
             ) : last ? (
-              '✓ On system.'
+              '✓ Same as the book bid.'
             ) : (
               ''
             )}
@@ -77,7 +77,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
           <TwoHands top={item.deal.N} bottom={item.deal.S} />
           <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
             <p>
-              <strong>You reached {contractLabel(mine)}.</strong> The system auction reaches {contractLabel(sys)}.
+              <strong>You reached {contractLabel(mine)}.</strong> Bidding by the book (standard 2/1) reaches {contractLabel(sys)}.
             </p>
             <div className="call-log">
               {turns.map((t, i) => (
@@ -88,7 +88,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
                     {!sameCall(t.mine, t.system) && (
                       <>
                         {' '}
-                        · system <CallText call={t.system} />
+                        · book <CallText call={t.system} />
                       </>
                     )}{' '}
                     — <Rich text={t.meaning} />
@@ -98,7 +98,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
             </div>
           </div>
           <details className="sys-auction">
-            <summary>System auction</summary>
+            <summary>The auction bid by the book</summary>
             <AuctionTable auction={systemAuction} pending={false} />
           </details>
           <button className="primary next" onClick={() => onDone({ correct })}>
@@ -138,10 +138,11 @@ export function ExplainView({ item, onDone }: { item: ExplainItem; onDone: Done 
           );
         })}
       </div>
+      {choice === null && <DontKnow onClick={() => setChoice(-1)} />}
       {choice !== null && (
         <>
           <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
-            <strong>{correct ? 'Correct.' : 'Not quite.'}</strong> <Rich text={item.explain} />
+            <strong>{correct ? 'Correct.' : choice === -1 ? 'Here’s the answer.' : 'Not quite.'}</strong> <Rich text={item.explain} />
           </div>
           <button className="primary next" onClick={() => onDone({ correct })}>
             Continue
@@ -162,14 +163,14 @@ export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
   const marks: Record<number, string> = {};
   if (pick !== null) {
     marks[item.errorIndex] = 'wrong';
-    if (!correct) marks[pick] = 'hl';
+    if (!correct && pick >= 0) marks[pick] = 'hl';
   }
   const wrongCall = item.auction.calls[item.errorIndex];
   const who = roleName(seatOf(item.errorIndex));
   return (
     <div className="item">
       <div className="tag">Spot the error · {SKILL_BY_ID[item.skill]?.name ?? item.skill}</div>
-      <p className="question">One call by your side breaks the system. Tap it.</p>
+      <p className="question">One call by your side breaks standard 2/1 agreements. Tap it.</p>
       <TwoHands top={item.deal.N} bottom={item.deal.S} />
       <AuctionTable
         auction={item.auction}
@@ -178,18 +179,19 @@ export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
         onCellClick={pick === null ? setPick : undefined}
         clickable={ours}
       />
+      {pick === null && <DontKnow onClick={() => setPick(-1)} />}
       {pick !== null && (
         <>
           <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
             <p>
-              <strong>{correct ? 'Found it.' : 'Not that one.'}</strong> The error is {who} {callLabel(wrongCall)}, which would show:{' '}
+              <strong>{correct ? 'Found it.' : pick === -1 ? 'Here it is.' : 'Not that one.'}</strong> The error is {who} {callLabel(wrongCall)}, which would show:{' '}
               <Rich text={item.wrongMeaning} />.
             </p>
             <p>
-              Correct: <CallText call={item.correct} /> — <Rich text={item.correctMeaning} />.
+              Book bid: <CallText call={item.correct} /> — <Rich text={item.correctMeaning} />.
             </p>
             <p className="facts">
-              This auction ended in {contractLabel(finalContract(item.auction))}; the system reaches {item.systemContract}.
+              This auction ended in {contractLabel(finalContract(item.auction))}; bidding by the book reaches {item.systemContract}.
             </p>
           </div>
           <button className="primary next" onClick={() => onDone({ correct })}>

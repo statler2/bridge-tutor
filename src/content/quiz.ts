@@ -1,5 +1,6 @@
 // Authored concept questions. Difficulty is on the same scale as skill ratings
 // (≈ 800 easy … 1600 expert; an intermediate player sits around 1100–1300).
+import { CONVENTION_QUIZ } from './quiz-conventions';
 
 export interface QuizItem {
   id: string;
@@ -382,4 +383,5 @@ export const QUIZ: QuizItem[] = [
     explain:
       'Modern 2/1 practice routinely opens 1NT with a 5-card major in a 5-3-3-2 15–17 hand; it solves rebid problems after 1♠ – 1NT. That is why responder uses transfers and Stayman to find 5-3 fits.',
   },
+  ...CONVENTION_QUIZ,
 ];

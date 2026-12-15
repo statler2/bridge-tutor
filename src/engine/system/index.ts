@@ -4,8 +4,9 @@ import { RESPONSES } from './responses';
 import { NOTRUMP } from './notrump';
 import { COMPETITIVE } from './competitive';
 import { CONTINUATIONS } from './continuations';
+import { CONVENTION_RULES } from './conventions';
 
-export const ALL_RULES: Rule[] = [...OPENINGS, ...RESPONSES, ...NOTRUMP, ...COMPETITIVE, ...CONTINUATIONS];
+export const ALL_RULES: Rule[] = [...OPENINGS, ...RESPONSES, ...NOTRUMP, ...COMPETITIVE, ...CONTINUATIONS, ...CONVENTION_RULES];
 
 /** Conventions in the user's baseline (always on unless toggled). */
 export const BASELINE_CONVENTIONS = [
@@ -20,4 +21,18 @@ export const BASELINE_CONVENTIONS = [
   'rkcb-1430',
   'negative-doubles',
   'dont',
+];
+
+/** Optional conventions (off until the user knows them or learns them). */
+export const OPTIONAL_CONVENTIONS = [
+  'nmf',
+  'fourth-suit',
+  'michaels',
+  'unusual-2nt',
+  'lebensohl',
+  'support-doubles',
+  'gerber',
+  'inverted-minors',
+  'drury',
+  'cue-raise',
 ];

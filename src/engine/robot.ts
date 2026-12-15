@@ -35,7 +35,7 @@ import {
   nextToCall,
   seatOfCall,
 } from './auction';
-import { type BidOptions, candidateCalls } from './bidder';
+import { type BidOptions, candidateCalls, conventionsKey } from './bidder';
 import type { Forcing, Rule } from './system/types';
 import { type Rng, seededRng, shuffle } from './dealer';
 
@@ -161,7 +161,7 @@ function guess(call: Call): Shows {
 }
 
 export function showsOf(prefix: Auction, call: Call, opts: BidOptions = {}): Shows {
-  const key = prefixKey(prefix);
+  const key = (opts.conventions ? [...opts.conventions].sort().join(',') : conventionsKey()) + '|' + prefixKey(prefix);
   let m = showsCache.get(key);
   if (!m) {
     m = sampleAt(prefix, opts);
@@ -466,6 +466,9 @@ export function decide(a: Auction, hand: Hand, opts: BidOptions = {}): Decision 
   const is4N = (c: Call | undefined) => !!c && c.type === 'bid' && c.level === 4 && c.strain === 'N';
   // RKCB only matters right after partner's 4NT or when reading the reply to mine
   if (is4N(a.calls[n - 2]) || is4N(a.calls[n - 4])) {
+    // a 4NT inside a Gerber sequence is a reply or a sign-off, not Blackwood
+    const g = candidateCalls(a, hand, opts)[0];
+    if (g?.rule.convention === 'gerber') return { call: g.call, meaning: g.meaning, forcing: g.rule.forcing, rule: g.rule, source: 'rule', skill: g.rule.skill };
     const r = rkcb(a, hand, history(a, opts), opts);
     if (r) return r;
   }

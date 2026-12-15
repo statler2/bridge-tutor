@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { type SkillRating, updateRating } from '../adaptive/rating';
 import { type SrsCard, scheduleHit, scheduleMiss } from '../adaptive/srs';
+import type { ConvStatus, SelfRating } from '../content/conventions';
 
 export interface Attempt {
   id: string;
@@ -19,6 +20,16 @@ interface State {
   history: Attempt[];
   streak: { day: string; count: number };
   sessionsDone: number;
+  /** Convention statuses; missing = default (baseline on, optional off). */
+  conventions: Record<string, ConvStatus>;
+  /** The user's own yes / some / no answers from the convention check. */
+  selfRatings: Record<string, SelfRating>;
+  /** Has the convention check been completed (or skipped)? */
+  convCheckDone: boolean;
+  setConvention: (id: string, status: ConvStatus) => void;
+  setConventions: (patch: Record<string, ConvStatus>) => void;
+  setSelfRatings: (r: Record<string, SelfRating>) => void;
+  finishConvCheck: () => void;
   record: (a: { id: string; skill: string; difficulty: number; correct: boolean; placement: boolean }) => void;
   finishSession: (placement: boolean) => void;
   reset: () => void;
@@ -35,12 +46,19 @@ const initial = {
   history: [],
   streak: { day: '', count: 0 },
   sessionsDone: 0,
+  conventions: {} as Record<string, ConvStatus>,
+  selfRatings: {} as Record<string, SelfRating>,
+  convCheckDone: false,
 };
 
 export const useStore = create<State>()(
   persist(
     (set) => ({
       ...initial,
+      setConvention: (id, status) => set((s) => ({ conventions: { ...s.conventions, [id]: status } })),
+      setConventions: (patch) => set((s) => ({ conventions: { ...s.conventions, ...patch } })),
+      setSelfRatings: (r) => set({ selfRatings: r }),
+      finishConvCheck: () => set({ convCheckDone: true }),
       record: ({ id, skill, difficulty, correct, placement }) =>
         set((s) => {
           const r = updateRating(s.ratings[skill], difficulty, correct ? 1 : 0, placement);

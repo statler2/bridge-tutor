@@ -1,7 +1,7 @@
 // Whole-auction, explain-the-auction and spot-the-error items, built from robot auctions.
 import { type Deal, type Seat, type Suit, SUIT_SYMBOL, hcp, nextSeat, suitLength } from '../engine/cards';
 import { type Auction, type Call, callKey, callLabel, finalContract, isLegal } from '../engine/auction';
-import { contextKey, fillMeaning, rulesForContext } from '../engine/bidder';
+import { contextKey, fillMeaning, isEnabled, rulesForContext } from '../engine/bidder';
 import { generateDeal, seededRng, shuffle } from '../engine/dealer';
 import { fullDeck, sortHand } from '../engine/cards';
 import { type AuctionStep, decide, runAuction } from '../engine/robot';
@@ -167,6 +167,7 @@ export function generateExplainItem(seed: number): ExplainItem | null {
     const right = s.decision.meaning;
     const pool = new Set<string>();
     for (const { rule, b } of rulesForContext(key)) {
+      if (!isEnabled(rule)) continue;
       const m = fillMeaning(rule.meaning, b);
       let probe: Call | null = null;
       try {
@@ -179,6 +180,7 @@ export function generateExplainItem(seed: number): ExplainItem | null {
     }
     for (const r of shuffle(ALL_RULES, rng)) {
       if (pool.size >= 8) break;
+      if (!isEnabled(r)) continue;
       if (r.skill === s.decision.skill && !/[{]/.test(r.meaning) && r.meaning !== right) pool.add(r.meaning);
     }
     const distract = shuffle([...pool], rng).slice(0, 3);

@@ -7,6 +7,8 @@ import { QUIZ } from '../content/quiz';
 import { PUZZLES } from '../content/puzzles';
 import { isPlayHeavy, puzzleItem } from '../content/play';
 import { run } from '../engine/play/client';
+import { activeConventions } from '../engine/bidder';
+import { type ConvStatus, OPTIONAL_INFO, PROBE_SIZE, type SelfRating } from '../content/conventions';
 import { SKILLS } from '../content/skills';
 import { START_RATING, type SkillRating, targetDifficulty } from './rating';
 import { type SrsCard, dueCards } from './srs';
@@ -17,6 +19,25 @@ export interface Planned {
   build: () => Item | null | Promise<Item | null>;
   /** built off the main thread, so it can be started early (while the previous item is shown) */
   background?: boolean;
+  /** told whether the user got it right (the adaptive placement test steers by this) */
+  onResult?: (correct: boolean) => void;
+}
+
+/**
+ * Placement staircase: each quick question is pitched at the current estimate, which moves
+ * up after a right answer and down after a wrong one, in shrinking steps.
+ */
+export function placementEstimate(start = START_RATING) {
+  const est = { d: start, step: 180 };
+  return {
+    get difficulty() {
+      return est.d;
+    },
+    record(correct: boolean) {
+      est.d += correct ? est.step : -est.step;
+      est.step = Math.max(50, Math.round(est.step * 0.75));
+    },
+  };
 }
 
 /** Card-play skills built by the play worker rather than as quick items. */
@@ -37,11 +58,18 @@ export interface ComposeInput {
 const rating = (ratings: Record<string, SkillRating>, skill: string) => ratings[skill]?.r ?? START_RATING;
 const seed = (rng: () => number) => Math.floor(rng() * 1e9);
 
+/** Skills in play: optional-convention skills only while that convention is on. */
+export function liveSkills(): typeof SKILLS {
+  const on = new Set(activeConventions());
+  return SKILLS.filter((s) => !s.convention || on.has(s.convention));
+}
+
 /** Need score: low rating and little evidence → more likely to be practised. */
 function skillWeights(ratings: Record<string, SkillRating>): { id: string; w: number }[] {
-  const rs = SKILLS.map((s) => rating(ratings, s.id));
+  const skills = liveSkills();
+  const rs = skills.map((s) => rating(ratings, s.id));
   const avg = rs.reduce((a, b) => a + b, 0) / rs.length;
-  return SKILLS.filter((s) => !HEAVY_SKILLS.has(s.id)).map((s) => {
+  return skills.filter((s) => !HEAVY_SKILLS.has(s.id)).map((s) => {
     const r = ratings[s.id];
     const gap = Math.max(0, avg - (r?.r ?? START_RATING)) / 100;
     const uncertainty = 1 / Math.sqrt((r?.n ?? 0) + 1);
@@ -68,8 +96,10 @@ export function itemForSkill(skill: string, difficulty: number, seen: Record<str
     if (recency < 3) continue;
     options.push({ make: () => quizItem(q), d: q.difficulty });
   }
+  const on = new Set(activeConventions());
   for (const sc of SCENARIOS) {
     if (sc.skill !== skill) continue;
+    if (sc.convention && !on.has(sc.convention)) continue;
     options.push({ make: () => generateCallItem(sc, seed(rng)), d: sc.difficulty + 50 });
   }
   if (skill === 'hand-evaluation') options.push({ make: () => generateEvalItem(seed(rng)), d: 900 });
@@ -123,20 +153,25 @@ export function composeSession(input: ComposeInput): Planned[] {
   const quick = (make: () => Item | null): Planned => ({ label: '', build: make });
 
   if (input.placement) {
-    const order = [...SKILLS].filter((s) => s.id !== 'auctions').sort(() => rng() - 0.5);
+    const est = placementEstimate();
+    const order = liveSkills()
+      .filter((s) => s.id !== 'auctions')
+      .sort(() => rng() - 0.5);
     // skills without quick items (e.g. preempts) fall through to the next skill in the shuffle
     let k = 0;
     for (let n = 0; n < size - 3; n++)
-      plan.push(
-        quick(() => {
+      plan.push({
+        label: '',
+        build: () => {
           while (k < order.length) {
-            const it = itemForSkill(order[k++].id, 1100, input.seen, rng);
+            const it = itemForSkill(order[k++].id, est.difficulty, input.seen, rng);
             if (it) return it;
           }
-          return itemForSkill('openings', 1100, input.seen, rng);
-        }),
-      );
-    plan.splice(4, 0, { label: LABEL.explain, build: () => generateExplainItem(seed(rng)) });
+          return itemForSkill('openings', est.difficulty, input.seen, rng);
+        },
+        onResult: (ok) => est.record(ok),
+      });
+    plan.splice(4, 0, { label: LABEL.explain, build: () => generateExplainItem(seed(rng)), onResult: (ok) => est.record(ok) });
     plan.push({ label: LABEL.auction, build: () => generateAuctionItem(seed(rng), 'game') });
     const leadId = `lead:${seed(rng)}`;
     plan.splice(7, 0, { label: LABEL.lead, build: () => buildHeavy(leadId), background: true });
@@ -175,4 +210,42 @@ export function composeSession(input: ComposeInput): Planned[] {
   plan.splice(Math.min(plan.length, 5), 0, cardPlaySlot(input, rng));
   plan.push(formats[0]);
   return plan.slice(0, Math.max(size, plan.length));
+}
+
+// ---------- Convention check and lessons ----------
+
+/**
+ * Probe questions for the convention check. A "yes" gets the harder questions (confirm
+ * they really know it), a "some" the easier ones; a "no" goes straight to the lesson.
+ */
+export function probePlan(self: Record<string, SelfRating>): Planned[] {
+  const plan: Planned[] = [];
+  for (const c of OPTIONAL_INFO) {
+    const r = self[c.id] ?? 'no';
+    const n = PROBE_SIZE[r];
+    if (!n || !c.skill) continue;
+    const qs = QUIZ.filter((q) => q.skill === c.skill).sort((a, b) => a.difficulty - b.difficulty);
+    const pick = r === 'yes' ? qs.slice(-n) : qs.slice(0, n);
+    for (const q of pick) plan.push({ label: '', build: () => quizItem(q) });
+  }
+  return plan;
+}
+
+/** Statuses after the check: all probe questions right → on; otherwise → lesson. */
+export function probeOutcome(
+  self: Record<string, SelfRating>,
+  results: { skill: string; correct: boolean }[],
+): Record<string, ConvStatus> {
+  const out: Record<string, ConvStatus> = {};
+  for (const c of OPTIONAL_INFO) {
+    const r = self[c.id] ?? 'no';
+    const mine = results.filter((x) => x.skill === c.skill);
+    out[c.id] = r !== 'no' && mine.length > 0 && mine.every((x) => x.correct) ? 'on' : 'learn';
+  }
+  return out;
+}
+
+/** A short practice set right after a lesson (the convention must already be on). */
+export function lessonPractice(skill: string, seen: Record<string, number>, n = 3, rng: () => number = Math.random): Planned[] {
+  return Array.from({ length: n }, () => ({ label: '', build: () => itemForSkill(skill, START_RATING, seen, rng) }));
 }

@@ -57,6 +57,8 @@ export interface Scenario {
   targets: string[];
   /** Extra difficulty for specific answers (e.g. conventional ones). */
   bonus?: Record<string, number>;
+  /** Optional convention the scenario needs (only used while it is switched on). */
+  convention?: string;
 }
 
 export const SCENARIOS: Scenario[] = [
@@ -111,6 +113,42 @@ export const SCENARIOS: Scenario[] = [
     targets: ['X', '2C', '2D', '2H', '2S', 'P'] },
   { id: 'dont-adv', skill: 'dont', difficulty: 1150, dealer: 'W', calls: '1N 2D P', prompt: 'LHO opens 1NT; partner bids 2♦ (DONT); RHO passes. Your call?',
     targets: ['P', '2H'] },
+
+  // ---------- Optional conventions (used only while switched on) ----------
+  { id: 'c-inv', skill: 'inverted-minors', convention: 'inverted-minors', difficulty: 1050, dealer: 'N', calls: '1D P', prompt: 'Partner opens 1♦ (you play inverted minors). Your response?',
+    targets: ['2D', '3D'] },
+  { id: 'c-inv-o', skill: 'inverted-minors', convention: 'inverted-minors', difficulty: 1150, dealer: 'S', calls: '1D P 2D P', prompt: 'You opened 1♦; partner made an inverted raise. Your rebid?',
+    targets: ['2N', '2H', '2S', '3D'] },
+  { id: 'c-drury', skill: 'drury', convention: 'drury', difficulty: 1100, dealer: 'S', calls: 'P P 1S P', prompt: 'You passed; partner opens 1♠ in third seat. Your response?',
+    targets: ['2C', '2S'] },
+  { id: 'c-drury-o', skill: 'drury', convention: 'drury', difficulty: 1150, dealer: 'N', calls: 'P P 1H P 2C P', prompt: 'You opened 1♥ in third seat; partner (a passed hand) bids 2♣, Drury. Your rebid?',
+    targets: ['2H', '4H'] },
+  { id: 'c-nmf', skill: 'nmf', convention: 'nmf', difficulty: 1100, dealer: 'N', calls: '1D P 1S P 1N P', prompt: '1♦ – 1♠ – 1NT. Your call?',
+    targets: ['2C'] },
+  { id: 'c-nmf-o', skill: 'nmf', convention: 'nmf', difficulty: 1150, dealer: 'S', calls: '1C P 1H P 1N P 2D P', prompt: '1♣ – 1♥ – 1NT – 2♦ (new minor forcing). Your reply?',
+    targets: ['2H', '3H', '2N', '3N'] },
+  { id: 'c-fsf', skill: 'fourth-suit', convention: 'fourth-suit', difficulty: 1150, dealer: 'N', calls: '1C P 1H P 1S P', prompt: '1♣ – 1♥ – 1♠. You have game values. Your call?',
+    targets: ['2D'] },
+  { id: 'c-fsf-o', skill: 'fourth-suit', convention: 'fourth-suit', difficulty: 1200, dealer: 'S', calls: '1H P 1S P 2C P 2D P', prompt: '1♥ – 1♠ – 2♣ – 2♦ (fourth suit forcing). Your rebid?',
+    targets: ['2S', '2N', '2H', '3C'] },
+  { id: 'c-mich', skill: 'michaels', convention: 'michaels', difficulty: 1050, dealer: 'E', calls: '1D', prompt: 'RHO opens 1♦. Your call?',
+    targets: ['2D'] },
+  { id: 'c-mich-M', skill: 'michaels', convention: 'michaels', difficulty: 1100, dealer: 'E', calls: '1H', prompt: 'RHO opens 1♥. Your call?',
+    targets: ['2H'] },
+  { id: 'c-mich-adv', skill: 'michaels', convention: 'michaels', difficulty: 1100, dealer: 'W', calls: '1S 2S P', prompt: 'LHO opens 1♠; partner bids 2♠ (Michaels); RHO passes. Your call?',
+    targets: ['3H', '4H', '2N'] },
+  { id: 'c-u2n', skill: 'unusual-2nt', convention: 'unusual-2nt', difficulty: 1050, dealer: 'E', calls: '1S', prompt: 'RHO opens 1♠. Your call?',
+    targets: ['2N'] },
+  { id: 'c-u2n-adv', skill: 'unusual-2nt', convention: 'unusual-2nt', difficulty: 1000, dealer: 'W', calls: '1H 2N P', prompt: 'LHO opens 1♥; partner bids 2NT (Unusual); RHO passes. Your call?',
+    targets: ['3C', '3D'] },
+  { id: 'c-leb', skill: 'lebensohl', convention: 'lebensohl', difficulty: 1200, dealer: 'N', calls: '1N 2S', prompt: 'Partner opens 1NT; RHO overcalls 2♠. Playing Lebensohl, your call?',
+    targets: ['2N', '3N', '3H', '3D', '3C'] },
+  { id: 'c-sx', skill: 'support-doubles', convention: 'support-doubles', difficulty: 1100, dealer: 'S', calls: '1C P 1H 1S', prompt: 'You opened 1♣; partner bid 1♥ and LHO overcalled 1♠. Your call?',
+    targets: ['X', '2H'] },
+  { id: 'c-gerber', skill: 'gerber', convention: 'gerber', difficulty: 1050, dealer: 'S', calls: '1N P 4C P', prompt: 'You opened 1NT; partner bids 4♣ (Gerber). Your reply?',
+    targets: ['4D', '4H', '4S', '4N'] },
+  { id: 'c-cue', skill: 'cue-raise', convention: 'cue-raise', difficulty: 1100, dealer: 'N', calls: '1H 1S', prompt: 'Partner opens 1♥ and RHO overcalls 1♠. Your call?',
+    targets: ['2S', '2H', '3H'] },
 ];
 
 function randomHand(rng: Rng): Hand {

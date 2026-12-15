@@ -8,6 +8,7 @@ type Args<K extends Name> = Parameters<Tasks[K]>;
 type Result<K extends Name> = ReturnType<Tasks[K]>;
 
 let worker: Worker | null = null;
+let conventions: string[] | null = null;
 let failed = false;
 let nextId = 1;
 const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: unknown) => void }>();
@@ -31,6 +32,7 @@ function getWorker(): Worker | null {
         worker = null;
         failed = true;
       };
+      if (conventions) worker.postMessage({ id: 0, name: 'setConventions', args: [conventions] });
     } catch (e) {
       console.error(e);
       failed = true;
@@ -51,4 +53,13 @@ export async function run<K extends Name>(name: K, ...args: Args<K>): Promise<Re
     pending.set(id, { resolve: resolve as (v: unknown) => void, reject });
     w.postMessage({ id, name, args });
   });
+}
+
+/**
+ * The worker has its own copy of the engine: send it the user's conventions now and
+ * whenever they change (a worker started later gets them on creation).
+ */
+export function syncConventions(list: string[]): void {
+  conventions = [...list];
+  if (worker) worker.postMessage({ id: 0, name: 'setConventions', args: [conventions] });
 }

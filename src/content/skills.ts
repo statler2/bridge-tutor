@@ -1,8 +1,10 @@
 export interface Skill {
   id: string;
   name: string;
-  group: 'Openings' | 'Uncontested' | '2/1 core' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation' | 'Card play';
+  group: 'Openings' | 'Uncontested' | '2/1 core' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation' | 'Card play' | 'Conventions';
   blurb: string;
+  /** Optional convention this skill belongs to: practised only while it is switched on. */
+  convention?: string;
 }
 
 export const SKILLS: Skill[] = [
@@ -31,6 +33,16 @@ export const SKILLS: Skill[] = [
   { id: 'opening-leads', name: 'Opening leads', group: 'Card play', blurb: 'Choosing the suit and the card against suit and notrump contracts.' },
   { id: 'declarer-technique', name: 'Declarer technique', group: 'Card play', blurb: 'Finesses, entries, ruffing, safety plays, endplays and squeezes.' },
   { id: 'declarer-play', name: 'Playing a hand', group: 'Card play', blurb: 'Whole deals as declarer against robot defenders.' },
+  { id: 'nmf', name: 'New minor forcing', group: 'Conventions', convention: 'nmf', blurb: 'Responder’s artificial 2♣/2♦ after opener’s 1NT rebid.' },
+  { id: 'fourth-suit', name: 'Fourth suit forcing', group: 'Conventions', convention: 'fourth-suit', blurb: 'Bidding the last suit to create a game force.' },
+  { id: 'michaels', name: 'Michaels cue bid', group: 'Conventions', convention: 'michaels', blurb: 'Cue-bidding their suit to show two suits.' },
+  { id: 'unusual-2nt', name: 'Unusual 2NT', group: 'Conventions', convention: 'unusual-2nt', blurb: 'A jump to 2NT showing the two lowest unbid suits.' },
+  { id: 'lebensohl', name: 'Lebensohl', group: 'Conventions', convention: 'lebensohl', blurb: 'Responding after they overcall your 1NT.' },
+  { id: 'support-doubles', name: 'Support doubles', group: 'Conventions', convention: 'support-doubles', blurb: 'Opener’s double showing exactly three-card support.' },
+  { id: 'gerber', name: 'Gerber', group: 'Conventions', convention: 'gerber', blurb: '4♣ asking for aces over notrump.' },
+  { id: 'inverted-minors', name: 'Inverted minors', group: 'Conventions', convention: 'inverted-minors', blurb: 'Strong single raises and weak jump raises of a minor.' },
+  { id: 'drury', name: 'Drury', group: 'Conventions', convention: 'drury', blurb: 'A passed hand’s 2♣ showing a limit raise.' },
+  { id: 'cue-raise', name: 'Cue-bid raises', group: 'Conventions', convention: 'cue-raise', blurb: 'Cue-bidding their suit to show a good raise.' },
 ];
 
 export const SKILL_BY_ID = Object.fromEntries(SKILLS.map((s) => [s.id, s]));

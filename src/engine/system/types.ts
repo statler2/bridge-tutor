@@ -22,12 +22,21 @@ export type Bindings = Record<string, Suit>;
 export interface RuleCtx {
   b: Bindings;
   seat: Seat;
+  /** This seat passed before anyone opened (a "passed hand"). */
+  passed?: boolean;
+  /** Partner passed before anyone opened. */
+  partnerPassed?: boolean;
 }
 
 export interface Rule {
   id: string;
   /** Convention tag — rules for disabled conventions are skipped. 'core' is always on. */
   convention: string;
+  /**
+   * Natural meaning that an optional convention replaces: the rule is skipped while that
+   * convention is on (e.g. limit minor raises are off when inverted minors are on).
+   */
+  off?: string;
   /** Skill id used by the adaptive engine. */
   skill: string;
   /**
@@ -38,6 +47,8 @@ export interface Rule {
    * "*" = any single call. "-" key matches an empty auction.
    */
   after: string[];
+  /** Auction condition beyond the pattern (e.g. "partner is a passed hand"); checked before the hand. */
+  when?: (ctx: RuleCtx) => boolean;
   /** Hand requirement. */
   hand: (h: Hand, ctx: RuleCtx) => boolean;
   /** Call to make (may depend on bindings or hand). */
