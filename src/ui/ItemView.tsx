@@ -4,7 +4,7 @@ import { meaningOf } from '../content/items';
 import { SKILL_BY_ID } from '../content/skills';
 import { type Call, sameCall } from '../engine/auction';
 import { hcp, pattern } from '../engine/cards';
-import { AuctionTable, BiddingBox, CallText, HandView, Rich } from './components/Cards';
+import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich } from './components/Cards';
 import { AuctionPlay, ExplainView, SpotView } from './AuctionViews';
 import { LeadView, PlayView } from './PlayViews';
 
@@ -56,9 +56,10 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
             );
           })}
         </div>
+        {!answered && <DontKnow onClick={() => setAnswered({ correct: false, choice: -1 })} />}
         {answered && (
           <div className={`feedback ${answered.correct ? 'ok' : 'bad'}`}>
-            <strong>{answered.correct ? 'Correct.' : 'Not quite.'}</strong> <Rich text={item.explain} />
+            <strong>{answered.correct ? 'Correct.' : answered.choice === -1 ? 'Here’s the answer.' : 'Not quite.'}</strong> <Rich text={item.explain} />
           </div>
         )}
         {next}
@@ -85,10 +86,11 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
       <AuctionTable auction={item.auction} pending={!answered} />
       <HandView hand={item.hand} />
       {!answered && <BiddingBox auction={item.auction} onCall={onCall} />}
+      {!answered && <DontKnow onClick={() => setAnswered({ correct: false, choice: -1 })} />}
       {answered && (
         <div className={`feedback ${answered.correct ? 'ok' : 'bad'}`}>
           <p>
-            <strong>{answered.correct ? 'Correct: ' : 'System call: '}</strong>
+            <strong>{answered.correct ? 'Correct: ' : 'Book answer: '}</strong>
             <CallText call={item.answer} /> — <Rich text={item.meaning} />
             {item.forcing && <em> ({item.forcing})</em>}
           </p>
@@ -97,7 +99,7 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
               You bid <CallText call={chosen} />
               {alt ? (
                 <>
-                  , which the system also allows here (<Rich text={alt.meaning} />) but ranks lower.
+                  . That is also playable here (<Rich text={alt.meaning} />), but the book answer above is the stronger choice.
                 </>
               ) : theirMeaning ? (
                 <>
@@ -106,6 +108,11 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
               ) : (
                 '.'
               )}
+            </p>
+          )}
+          {!answered.correct && (
+            <p className="muted small">
+              The book answer is what standard 2/1 Game Force bids with this hand, using the conventions switched on in your convention card.
             </p>
           )}
           <p className="facts">

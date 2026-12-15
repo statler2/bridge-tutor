@@ -168,3 +168,12 @@ export function BiddingBox({ auction, onCall, disabled }: { auction: Auction; on
     </div>
   );
 }
+
+/** "I don't know yet": reveals the answer and counts as a miss (so it comes back for review). */
+export function DontKnow({ onClick }: { onClick: () => void }) {
+  return (
+    <button className="dont-know" onClick={onClick}>
+      I don’t know this yet
+    </button>
+  );
+}

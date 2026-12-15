@@ -911,3 +911,12 @@ button.link.light {
     color: #f3e3b3;
   }
 }
+
+button.dont-know {
+  align-self: center;
+  background: transparent;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 15px;
+  padding: 10px 8px 2px;
+}
