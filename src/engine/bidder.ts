@@ -3,6 +3,8 @@ import { type Hand, type Seat, type Suit, SUIT_SYMBOL, SUIT_NAME, sameSide } fro
 import { type Auction, type Call, PASS, callKey, isLegal, nextToCall, seatOfCall } from './auction';
 import type { Bindings, Rule, RuleCtx } from './system/types';
 import { ALL_RULES, BASELINE_CONVENTIONS } from './system';
+import { seededRng, shuffle } from './dealer';
+import { fullDeck, sortHand } from './cards';
 
 /** Build the context key for the next caller, e.g. "W:1S P" */
 export function contextKey(a: Auction, seat: Seat = nextToCall(a)): string {
@@ -197,4 +199,67 @@ export function explainCall(a: Auction, call: Call, opts: BidOptions = {}): { me
     }
   }
   return out;
+}
+
+export interface ContextOption {
+  rule: Rule;
+  /** The call, when it can be worked out (always, for rules that fit the hand). */
+  call: Call | null;
+  meaning: string;
+  /** Does this hand meet the rule's requirements? */
+  fits: boolean;
+}
+
+/**
+ * Every system option in this spot (enabled rules whose auction pattern matches), with
+ * whether the hand qualifies. Used to explain "why this bid and not that one".
+ */
+export function contextOptions(a: Auction, hand: Hand, opts: BidOptions = {}): ContextOption[] {
+  const seat = nextToCall(a);
+  const flags = passedFlags(a, seat);
+  const out: ContextOption[] = [];
+  const seen = new Set<string>();
+  for (const { rule, b } of rulesForContext(contextKey(a, seat))) {
+    if (!enabled(rule, opts)) continue;
+    const ctx = { b, seat, ...flags };
+    if (rule.when && !rule.when(ctx)) continue;
+    const fits = rule.hand(hand, ctx);
+    // the call this rule makes, tried with the user's hand first (so a suit-choosing rule names
+    // their suit), then with no hand (fixed calls)
+    const tryCall = (h: Hand): Call | null => {
+      try {
+        const c = rule.call(h, ctx);
+        if (!c || (c.type === 'bid' && !c.strain) || !isLegal(a, c)) return null;
+        return c;
+      } catch {
+        return null;
+      }
+    };
+    let call = tryCall(hand) ?? (fits ? null : tryCall([]));
+    if (fits && !call) continue;
+    // the call depends on the hand: find it from a sample hand that fits the rule
+    if (!call) call = sampleCall(a, rule, ctx);
+    const meaning = fillMeaning(rule.meaning, b);
+    const k = meaning + '|' + (call ? callKey(call) : '');
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push({ rule, call, meaning, fits });
+  }
+  return out;
+}
+
+/** The call a rule makes for some (seeded, random) hand that fits it, if one turns up quickly. */
+function sampleCall(a: Auction, rule: Rule, ctx: RuleCtx): Call | null {
+  const rng = seededRng(7);
+  for (let i = 0; i < 400; i++) {
+    const h = sortHand(shuffle(fullDeck(), rng).slice(0, 13));
+    if (!rule.hand(h, ctx)) continue;
+    try {
+      const c = rule.call(h, ctx);
+      return isLegal(a, c) ? c : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }

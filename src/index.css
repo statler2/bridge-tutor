@@ -920,3 +920,59 @@ button.dont-know {
   font-size: 15px;
   padding: 10px 8px 2px;
 }
+
+.version {
+  color: #cfe3d8;
+  font-size: 13px;
+  text-align: center;
+  margin: 4px 0 0;
+}
+
+details.why {
+  background: rgba(0, 0, 0, 0.04);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+details.why summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--bg2);
+}
+details.why[open] summary {
+  margin-bottom: 8px;
+}
+.why-hand {
+  margin: 0 0 8px;
+}
+ul.why-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+ul.why-list li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 8px;
+}
+.why-call {
+  font-weight: 700;
+}
+.why-verdict {
+  color: var(--muted);
+}
+ul.why-list li.fits .why-verdict {
+  color: var(--ok);
+}
+@media (prefers-color-scheme: dark) {
+  details.why {
+    background: rgba(255, 255, 255, 0.05);
+  }
+  details.why summary {
+    color: #9fd3b4;
+  }
+}

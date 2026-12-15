@@ -4,6 +4,7 @@ import { roleName } from '../content/auctions';
 import { SKILL_BY_ID } from '../content/skills';
 import { type Auction, type Call, callLabel, contractLabel, finalContract, isComplete, nextToCall, sameCall } from '../engine/auction';
 import { decide } from '../engine/robot';
+import { ReadMore } from './Explainers';
 import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich, TwoHands } from './components/Cards';
 
 type Done = (o: { correct: boolean }) => void;
@@ -144,6 +145,7 @@ export function ExplainView({ item, onDone }: { item: ExplainItem; onDone: Done 
           <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
             <strong>{correct ? 'Correct.' : choice === -1 ? 'Here’s the answer.' : 'Not quite.'}</strong> <Rich text={item.explain} />
           </div>
+          {!correct && <ReadMore skill={item.skill} />}
           <button className="primary next" onClick={() => onDone({ correct })}>
             Continue
           </button>
@@ -194,6 +196,7 @@ export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
               This auction ended in {contractLabel(finalContract(item.auction))}; bidding by the book reaches {item.systemContract}.
             </p>
           </div>
+          {!correct && <ReadMore skill={item.skill} />}
           <button className="primary next" onClick={() => onDone({ correct })}>
             Continue
           </button>

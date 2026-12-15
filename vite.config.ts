@@ -1,12 +1,24 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { execSync } from 'node:child_process';
+
+// Shown in Settings so the user can tell which build their phone is running.
+function appVersion(): string {
+  const date = new Date().toISOString().slice(0, 10);
+  try {
+    return `${date} · ${execSync('git rev-parse --short HEAD').toString().trim()}`;
+  } catch {
+    return date;
+  }
+}
 
 // Served from https://<user>.github.io/bridge-tutor/ — override with BASE=/ for local preview.
 const base = process.env.BASE ?? '/bridge-tutor/';
 
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(appVersion()) },
   plugins: [
     react(),
     VitePWA({
