@@ -37,6 +37,8 @@ function advanceSuit(h: Hand, opened: Suit): Suit {
 }
 
 const ov = (c: RuleCtx) => c.b.x;
+/** Defence to preempts: 2♣ is strong, not a weak two. */
+const notStrong2C = (c: RuleCtx) => c.b.x !== 'C';
 
 export const COMPETITIVE: Rule[] = [
   // ---------- Direct-seat actions over a 1-level suit opening ----------
@@ -355,6 +357,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:2x'],
+    when: notStrong2C,
     hand: (h, c) => between(h, 15, 18) && isBalanced(h) && hasStopper(h, c.b.x),
     call: fixed(bid(2, 'N')),
     meaning: '2NT over their weak two: 15–18 balanced with a stopper',
@@ -365,7 +368,19 @@ export const COMPETITIVE: Rule[] = [
     id: 'w2d-X',
     convention: 'core',
     skill: 'takeout-doubles',
-    after: ['T:2x', 'T:3x'],
+    after: ['T:2x'],
+    when: notStrong2C,
+    hand: (h, c) => (hcp(h) >= 13 && takeoutShape(h, c.b.x)) || hcp(h) >= 18,
+    call: fixed(DBL),
+    meaning: 'Takeout double of a preempt: opening values or better, short in {x}',
+    forcing: 'F1',
+    priority: 80,
+  },
+  {
+    id: 'w2d-X-3',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:3x'],
     hand: (h, c) => (hcp(h) >= 13 && takeoutShape(h, c.b.x)) || hcp(h) >= 18,
     call: fixed(DBL),
     meaning: 'Takeout double of a preempt: opening values or better, short in {x}',
@@ -377,6 +392,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:2x'],
+    when: notStrong2C,
     hand: (h, c) => {
       const s = bestOvercallSuit(h, c.b.x, 5);
       return !!s && between(h, 12, 17) && (L(h, s) >= 6 || cheapest(2, c.b.x, s) === 2);
@@ -404,7 +420,18 @@ export const COMPETITIVE: Rule[] = [
     id: 'pre-pass',
     convention: 'core',
     skill: 'overcalls',
-    after: ['T:2x', 'T:3x'],
+    after: ['T:2x'],
+    when: notStrong2C,
+    hand: () => true,
+    call: fixed(PASS),
+    meaning: 'No sound action over the preempt',
+    priority: 0,
+  },
+  {
+    id: 'pre-pass-3',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:3x'],
     hand: () => true,
     call: fixed(PASS),
     meaning: 'No sound action over the preempt',

@@ -965,8 +965,25 @@ ul.why-list li {
 .why-verdict {
   color: var(--muted);
 }
-ul.why-list li.fits .why-verdict {
+.why-verdict.fits {
   color: var(--ok);
+}
+ul.why-list li.book {
+  background: rgba(31, 138, 76, 0.1);
+  border-radius: 8px;
+  padding: 6px;
+  margin: 0 -6px;
+}
+.chip.conv {
+  background: #dfeee5;
+  color: #1d5a39;
+  margin-right: 2px;
+}
+@media (prefers-color-scheme: dark) {
+  .chip.conv {
+    background: #24382d;
+    color: #bfe3cd;
+  }
 }
 @media (prefers-color-scheme: dark) {
   details.why {

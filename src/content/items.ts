@@ -5,6 +5,7 @@ import { candidateCalls, chooseCall, explainCall } from '../engine/bidder';
 import { type Rng, seededRng, shuffle } from '../engine/dealer';
 import { FORCING_LABEL } from '../engine/system/types';
 import { showsOf } from '../engine/robot';
+import { CONVENTION_BY_ID } from './conventions';
 import { QUIZ, type QuizItem } from './quiz';
 import { type AuctionItem, type ExplainItem, type SpotItem, generateAuctionItem, generateExplainItem, generateSpotItem } from './auctions';
 import { type LeadItem, type PlayItem, puzzleItem } from './play';
@@ -26,6 +27,8 @@ export type Item =
       answer: Call;
       meaning: string;
       forcing?: string;
+      /** Common name of the convention behind the answer, if any (e.g. "Strong 2♣") */
+      convention?: string;
       /** Other acceptable calls (lower-priority system matches), with their meanings */
       alternatives: { call: Call; meaning: string }[];
       prompt: string;
@@ -187,6 +190,7 @@ export function generateCallItem(sc: Scenario, seed: number, forceTarget?: strin
       answer: res.call,
       meaning: res.meaning,
       forcing: res.rule?.forcing ? FORCING_LABEL[res.rule.forcing] : undefined,
+      convention: res.rule && res.rule.convention !== 'core' ? CONVENTION_BY_ID[res.rule.convention]?.name : undefined,
       alternatives: cands.slice(1).filter((c) => c.rule.priority > 10).map((c) => ({ call: c.call, meaning: c.meaning })),
       prompt: sc.prompt,
     };
