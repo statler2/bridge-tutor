@@ -26,6 +26,8 @@ export interface RuleCtx {
   passed?: boolean;
   /** Partner passed before anyone opened. */
   partnerPassed?: boolean;
+  /** The context key being matched, e.g. "T:1C 2H P" (for `when` checks on levels). */
+  key?: string;
 }
 
 export interface Rule {

@@ -93,8 +93,8 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
         <div className={`feedback ${answered.correct ? 'ok' : 'bad'}`}>
           <p>
             <strong>{answered.correct ? 'Correct: ' : 'Book answer: '}</strong>
-            <CallText call={item.answer} /> — <Rich text={item.meaning} />
-            {item.forcing && <em> ({item.forcing})</em>}
+            <CallText call={item.answer} /> — {item.convention && <span className="chip conv">{item.convention}</span>} <Rich text={item.meaning} />
+            {item.forcing && !item.meaning.toLowerCase().includes(item.forcing) && <em> ({item.forcing})</em>}
           </p>
           {!answered.correct && chosen && (
             <p>

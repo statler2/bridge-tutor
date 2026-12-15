@@ -37,6 +37,13 @@ function advanceSuit(h: Hand, opened: Suit): Suit {
 }
 
 const ov = (c: RuleCtx) => c.b.x;
+/** Partner's overcall was a simple one, not a weak jump (e.g. 1♣ – 2♦ is a jump). */
+const simpleOvercall = (c: RuleCtx) => {
+  const overcall = c.key?.split(':')[1]?.trim().split(/\s+/)[1];
+  return !overcall || overcall[0] === '1' || RANK[c.b.Y] < RANK[c.b.x];
+};
+/** Defence to preempts: 2♣ is strong, not a weak two. */
+const notStrong2C = (c: RuleCtx) => c.b.x !== 'C';
 
 export const COMPETITIVE: Rule[] = [
   // ---------- Direct-seat actions over a 1-level suit opening ----------
@@ -179,6 +186,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    when: simpleOvercall,
     hand: (h, c) => L(h, c.b.Y) >= 3 && hcp(h) >= 11,
     call: (_h, c) => bid(2, c.b.x),
     meaning: 'Cue bid: limit raise or better in partner’s suit',
@@ -201,6 +209,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:1x 1Y P', 'T:1x 2Y P'],
+    when: simpleOvercall,
     hand: (h, c) => L(h, c.b.Y) >= 3 && between(h, 6, 10),
     call: (_h, c) => {
       const lvl = c.b.Y && RANK[c.b.Y] > RANK[c.b.x] ? 2 : 3;
@@ -209,6 +218,18 @@ export const COMPETITIVE: Rule[] = [
     meaning: 'Simple raise of the overcall: 3+ support, 6–10',
     forcing: 'NF',
     priority: 74,
+  },
+  {
+    id: 'advo-wjo-raise',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:1x 2Y P'],
+    when: (c) => !simpleOvercall(c),
+    hand: (h, c) => L(h, c.b.Y) >= 3 && hcp(h) <= 14,
+    call: (_h, c) => bid(3, c.b.Y),
+    meaning: 'Raise of partner’s weak jump overcall: 3+ support, preemptive (not invitational)',
+    forcing: 'NF',
+    priority: 68,
   },
   {
     id: 'advo-1NT',
@@ -355,6 +376,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:2x'],
+    when: notStrong2C,
     hand: (h, c) => between(h, 15, 18) && isBalanced(h) && hasStopper(h, c.b.x),
     call: fixed(bid(2, 'N')),
     meaning: '2NT over their weak two: 15–18 balanced with a stopper',
@@ -365,7 +387,19 @@ export const COMPETITIVE: Rule[] = [
     id: 'w2d-X',
     convention: 'core',
     skill: 'takeout-doubles',
-    after: ['T:2x', 'T:3x'],
+    after: ['T:2x'],
+    when: notStrong2C,
+    hand: (h, c) => (hcp(h) >= 13 && takeoutShape(h, c.b.x)) || hcp(h) >= 18,
+    call: fixed(DBL),
+    meaning: 'Takeout double of a preempt: opening values or better, short in {x}',
+    forcing: 'F1',
+    priority: 80,
+  },
+  {
+    id: 'w2d-X-3',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:3x'],
     hand: (h, c) => (hcp(h) >= 13 && takeoutShape(h, c.b.x)) || hcp(h) >= 18,
     call: fixed(DBL),
     meaning: 'Takeout double of a preempt: opening values or better, short in {x}',
@@ -377,6 +411,7 @@ export const COMPETITIVE: Rule[] = [
     convention: 'core',
     skill: 'overcalls',
     after: ['T:2x'],
+    when: notStrong2C,
     hand: (h, c) => {
       const s = bestOvercallSuit(h, c.b.x, 5);
       return !!s && between(h, 12, 17) && (L(h, s) >= 6 || cheapest(2, c.b.x, s) === 2);
@@ -404,7 +439,18 @@ export const COMPETITIVE: Rule[] = [
     id: 'pre-pass',
     convention: 'core',
     skill: 'overcalls',
-    after: ['T:2x', 'T:3x'],
+    after: ['T:2x'],
+    when: notStrong2C,
+    hand: () => true,
+    call: fixed(PASS),
+    meaning: 'No sound action over the preempt',
+    priority: 0,
+  },
+  {
+    id: 'pre-pass-3',
+    convention: 'core',
+    skill: 'overcalls',
+    after: ['T:3x'],
     hand: () => true,
     call: fixed(PASS),
     meaning: 'No sound action over the preempt',

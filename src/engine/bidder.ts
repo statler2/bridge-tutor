@@ -141,7 +141,7 @@ export function candidateCalls(a: Auction, hand: Hand, opts: BidOptions = {}): C
   const key = contextKey(a, seat);
   const out: Candidate[] = [];
   const seen = new Set<string>();
-  const flags = passedFlags(a, seat);
+  const flags = { ...passedFlags(a, seat), key };
   for (const { rule, b } of rulesForContext(key)) {
     if (!enabled(rule, opts)) continue;
     const ctx = { b, seat, ...flags };
@@ -180,7 +180,7 @@ export function explainCall(a: Auction, call: Call, opts: BidOptions = {}): { me
   const out: { meaning: string; rule: Rule }[] = [];
   const target = callKey(call);
   const seat = nextToCall(a);
-  const flags = passedFlags(a, seat);
+  const flags = { ...passedFlags(a, seat), key };
   for (const rule of ALL_RULES) {
     if (!enabled(rule, opts)) continue;
     for (const pat of rule.after) {
@@ -216,10 +216,11 @@ export interface ContextOption {
  */
 export function contextOptions(a: Auction, hand: Hand, opts: BidOptions = {}): ContextOption[] {
   const seat = nextToCall(a);
-  const flags = passedFlags(a, seat);
+  const key = contextKey(a, seat);
+  const flags = { ...passedFlags(a, seat), key };
   const out: ContextOption[] = [];
   const seen = new Set<string>();
-  for (const { rule, b } of rulesForContext(contextKey(a, seat))) {
+  for (const { rule, b } of rulesForContext(key)) {
     if (!enabled(rule, opts)) continue;
     const ctx = { b, seat, ...flags };
     if (rule.when && !rule.when(ctx)) continue;

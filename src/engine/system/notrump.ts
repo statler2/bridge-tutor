@@ -290,6 +290,7 @@ export const NOTRUMP: Rule[] = [
     convention: 'weak-twos',
     skill: 'weak-twos',
     after: ['W:2x P'],
+    when: (c) => c.b.x !== 'C', // 2♣ is strong
     hand: (h, c) => suitLength(h, c.b.x) >= 3 && hcp(h) <= 14,
     call: bidVar(3, 'x'),
     meaning: 'Preemptive raise (not invitational): 3+ support',
@@ -301,6 +302,7 @@ export const NOTRUMP: Rule[] = [
     convention: 'weak-twos',
     skill: 'weak-twos',
     after: ['W:2x P'],
+    when: (c) => c.b.x !== 'C', // 2♣ is strong
     hand: (h) => hcp(h) <= 14,
     call: fixed(PASS),
     meaning: 'No fit, no game',
