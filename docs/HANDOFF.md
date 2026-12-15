@@ -118,7 +118,7 @@
 - The robot fallback logic must never choose a forced 4NT. In inference, when two calls disagree, the earlier call's picture wins.
 - Card-play items and robot card play always go through `run()` (the worker); never call the solver on the main thread in the app.
 - Generating an item takes about 200–300 ms in the browser on a warm cache, measured in Chromium emulation, not on a real iPhone. Move generation to a Web Worker if it feels slow on the device.
-- This session's GitHub proxy blocks API calls for Actions and Pages, so the user has to check deploy runs in the GitHub web UI.
+- Deploy runs can be read with `gh api repos/statler2/bridge-tutor/actions/runs`. The first publish needed a manual "Run workflow" in the GitHub Actions tab after Pages was switched to the Actions source.
 - Pages source is set to **GitHub Actions**. A push to `main` deploys.
 
 ## Known limitations
