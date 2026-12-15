@@ -7,6 +7,7 @@ import { hcp, pattern } from '../engine/cards';
 import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich } from './components/Cards';
 import { AuctionPlay, ExplainView, SpotView } from './AuctionViews';
 import { LeadView, PlayView } from './PlayViews';
+import { ReadMore, WhyPanel } from './Explainers';
 
 export interface Outcome {
   correct: boolean;
@@ -62,6 +63,7 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
             <strong>{answered.correct ? 'Correct.' : answered.choice === -1 ? 'Here’s the answer.' : 'Not quite.'}</strong> <Rich text={item.explain} />
           </div>
         )}
+        {answered && !answered.correct && <ReadMore skill={item.skill} />}
         {next}
       </div>
     );
@@ -120,6 +122,8 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
           </p>
         </div>
       )}
+      {answered && <WhyPanel auction={item.auction} hand={item.hand} answer={item.answer} mine={chosen} />}
+      {answered && !answered.correct && <ReadMore skill={item.skill} />}
       {next}
     </div>
   );

@@ -367,6 +367,7 @@ function Settings({ back, go }: { back: () => void; go: (s: Screen) => void }) {
           Reset all progress
         </button>
       </section>
+      <p className="version">Version {__APP_VERSION__}</p>
     </div>
   );
 }

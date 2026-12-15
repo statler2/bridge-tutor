@@ -1,5 +1,6 @@
 // Card-play items: opening leads, declarer puzzles and whole hands against robot defenders.
 // All solving runs in the play worker (engine/play/client.ts), so the UI stays responsive.
+import { ReadMore } from './Explainers';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Card, type Deal, type Hand, type Seat, SEAT_NAME, SUITS, SUIT_SYMBOL, cardLabel, rankChar, sameCard, sameSide, suitCards } from '../engine/cards';
 import type { LeadItem, PlayItem } from '../content/play';
@@ -147,6 +148,7 @@ export function LeadView({ item, onDone }: { item: LeadItem; onDone: (o: Outcome
           {showAll && <DealDiagram deal={item.deal} labels={{ S: 'You (South)', E: 'East (declarer)' }} />}
         </div>
       )}
+      {chosen && !correct && <ReadMore skill={item.skill} />}
       {chosen && (
         <button className="primary next" onClick={() => onDone({ correct })}>
           Continue

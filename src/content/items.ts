@@ -4,6 +4,7 @@ import { type Auction, type Call, callKey, callLabel, parseCalls, seatOfCall } f
 import { candidateCalls, chooseCall, explainCall } from '../engine/bidder';
 import { type Rng, seededRng, shuffle } from '../engine/dealer';
 import { FORCING_LABEL } from '../engine/system/types';
+import { showsOf } from '../engine/robot';
 import { QUIZ, type QuizItem } from './quiz';
 import { type AuctionItem, type ExplainItem, type SpotItem, generateAuctionItem, generateExplainItem, generateSpotItem } from './auctions';
 import { type LeadItem, type PlayItem, puzzleItem } from './play';
@@ -196,7 +197,11 @@ export function generateCallItem(sc: Scenario, seed: number, forceTarget?: strin
 /** What a call the user chose means in this context (for feedback on wrong answers). */
 export function meaningOf(auction: Auction, call: Call): string | null {
   const m = explainCall(auction, call);
-  return m.length ? m.map((x) => x.meaning).join(' / ') : null;
+  if (m.length) return m.map((x) => x.meaning).join(' / ');
+  // calls whose rule depends on the hand (e.g. a 2/1 response): ask the robots' inference
+  const s = showsOf(auction, call);
+  if (!s.n) return null;
+  return s.meaning + (s.forcing ? ` (${FORCING_LABEL[s.forcing]})` : '');
 }
 
 // ---------- Hand-evaluation items ----------
