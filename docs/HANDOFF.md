@@ -1,6 +1,6 @@
 # Bridge Tutor: handoff
 
-*Last updated 2026-12-13.*
+*Last updated 2026-12-15.*
 
 ## The user and what they want
 - An **intermediate** player who wants a standalone iPhone tutor for **2/1 Game Force (Standard American)**.
@@ -11,7 +11,7 @@
   - Forcing 1NT, Jacoby 2NT, splinters
   - Strong 2♣, weak twos, RKCB 1430
   - Negative doubles, takeout doubles, DONT
-- **Assess, then introduce** (not built yet): new minor forcing, fourth suit forcing (GF), Michaels, Unusual 2NT, Lebensohl, support doubles, Gerber, inverted minors, Drury, cue-bid raises. A short probe checks each one: if the user knows it, it's unlocked; if not, it becomes a lesson.
+- **Assess, then introduce** (built in Milestone 4): new minor forcing, fourth suit forcing (GF), Michaels, Unusual 2NT, Lebensohl, support doubles, Gerber, inverted minors, Drury, cue-bid raises. A short probe checks each one: if the user knows it, it's unlocked; if not, it becomes a lesson.
 - **Deferred:** a convention-card editor and importing PBN/LIN hands. The rule `convention` tags already make the editor cheap to add.
 - **Optional AI:** the user pastes their own Claude API key in Settings for richer explanations. The engine stays the source of truth.
 - **Sessions:** a short daily mix of about 8 problems, with spaced repetition of mistakes.
@@ -47,7 +47,14 @@
 - New "Card play" skills: `opening-leads`, `declarer-technique`, `declarer-play`. Each session has one card-play slot (lead, puzzle or hand, weighted towards the weakest of the three); the placement test includes one lead problem. Worker-built items are prefetched while the previous problem is on screen.
 - `#item=<id>` in the URL opens a one-problem session (for testing and sharing a problem).
 
-**Tests:** 212 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
+**Milestone 4 (conventions)**
+- Ten optional conventions as rules in `src/engine/system/conventions.ts`: new minor forcing, fourth suit forcing, Michaels, Unusual 2NT, Lebensohl, support doubles, Gerber, inverted minors, Drury, cue-bid raises. Each has a skill (group "Conventions"), a lesson and 4 probe/practice questions (`content/conventions.ts`, `content/quiz-conventions.ts`) and "what's your call?" scenarios (`Scenario.convention`).
+- Rule additions: `off: '<conv>'` turns a natural rule off while a convention replaces it (limit minor raises vs inverted minors); `when(ctx)` is an auction condition; `ctx.passed` / `ctx.partnerPassed` mark passed hands (Drury). In `robot.decide`, a Gerber rule beats the RKCB logic on a 4NT.
+- Active conventions live in `bidder.ts` (`setActiveConventions`, default = baseline). `main.tsx` syncs them from the store to the main thread and the play worker (`syncConventions`). Robot inference caches are keyed by the active set. Items rebuilt from an id are identical only under the same convention set.
+- Convention check (user asked for this shape): the user first marks each convention **Yes / Some / No**. Yes → 2 harder probe questions, Some → 3 easier ones, No → straight to the lesson. All right → switched on; otherwise "To learn". Home shows the check (after placement) and the next lesson; a lesson ends with "switch it on and practise 3 problems". Settings → Convention card has on/off switches for every convention (baseline included) and a redo of the check.
+- Placement is adaptive: quick questions follow a staircase (`placementEstimate`, ±180 shrinking to ±50) driven by `Planned.onResult`.
+
+**Tests:** 282 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
 
 ### Next
 - Check solver speed on a real iPhone. In Node, a full notrump deal averages ~0.75 s (worst ~4–5 s); suit contracts ~0.3 s. Robot defenders cap their sampling with a node budget (`DEFAULT_BUDGET` in `defender.ts`, ≥2 layouts), so an early notrump defender card takes up to ~2 s in Node. Lower the budget if the phone feels sluggish.
@@ -55,7 +62,7 @@
 - Defender play: signalling and discarding conventions are not modelled; the robots just optimise double-dummy tricks over sampled layouts.
 
 ### Later
-- **Milestone 4:** assess-then-introduce for the optional conventions, a convention-card toggle screen, and a better placement test that picks each question from the previous answers.
+- **Milestone 4 follow-ups:** deeper continuations for the new conventions (e.g. responder after NMF/4SF replies, opener after a direct Lebensohl 3NT, minors for cue-bid raises); whole-auction problems that target a convention; feedback from Rohan on the check flow.
 - **Milestone 5:** optional Claude API explanations (check the current model id first), backup export/import, haptics, and an accessibility pass.
 
 ## Architecture (`src/`)

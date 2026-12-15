@@ -195,6 +195,7 @@ export const RESPONSES: Rule[] = [
   {
     id: 'r1m-raise-2',
     convention: 'core',
+    off: 'inverted-minors',
     skill: 'responses-1m',
     after: R_MINOR,
     hand: (h, c) => between(h, 6, 10) && sup(h, c, 'm') >= (c.b.m === 'C' ? 5 : 4) && !hasFourCardMajor(h),
@@ -206,6 +207,7 @@ export const RESPONSES: Rule[] = [
   {
     id: 'r1m-raise-3',
     convention: 'core',
+    off: 'inverted-minors',
     skill: 'responses-1m',
     after: R_MINOR,
     hand: (h, c) => between(h, 11, 12) && sup(h, c, 'm') >= (c.b.m === 'C' ? 5 : 4) && !hasFourCardMajor(h),

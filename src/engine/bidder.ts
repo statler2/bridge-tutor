@@ -2,7 +2,7 @@
 import { type Hand, type Seat, type Suit, SUIT_SYMBOL, SUIT_NAME, sameSide } from './cards';
 import { type Auction, type Call, PASS, callKey, isLegal, nextToCall, seatOfCall } from './auction';
 import type { Bindings, Rule, RuleCtx } from './system/types';
-import { ALL_RULES } from './system';
+import { ALL_RULES, BASELINE_CONVENTIONS } from './system';
 
 /** Build the context key for the next caller, e.g. "W:1S P" */
 export function contextKey(a: Auction, seat: Seat = nextToCall(a)): string {
@@ -87,8 +87,36 @@ export interface BidOptions {
   conventions?: Set<string>;
 }
 
-function enabled(rule: Rule, opts: BidOptions): boolean {
-  return rule.convention === 'core' || !opts.conventions || opts.conventions.has(rule.convention);
+// The conventions the robots and the grader play. The app syncs this from the user's
+// settings (main thread and play worker); tests can pass `opts.conventions` instead.
+let active: Set<string> = new Set(BASELINE_CONVENTIONS);
+let activeKey = [...active].sort().join(',');
+
+export function setActiveConventions(list: readonly string[]): void {
+  active = new Set(list);
+  activeKey = [...active].sort().join(',');
+}
+export const activeConventions = (): string[] => [...active];
+/** Changes whenever the active set does (robot inference caches are keyed by it). */
+export const conventionsKey = (): string => activeKey;
+
+export function isEnabled(rule: Rule, opts: BidOptions = {}): boolean {
+  const set = opts.conventions ?? active;
+  if (rule.off && set.has(rule.off)) return false;
+  return rule.convention === 'core' || set.has(rule.convention);
+}
+const enabled = isEnabled;
+
+/** Did `seat` (or its partner) pass before anyone opened the bidding? */
+function passedFlags(a: Auction, seat: Seat): { passed: boolean; partnerPassed: boolean } {
+  let passed = false;
+  let partnerPassed = false;
+  for (let i = 0; i < a.calls.length && a.calls[i].type === 'pass'; i++) {
+    const s = seatOfCall(a, i);
+    if (s === seat) passed = true;
+    else if (sameSide(s, seat)) partnerPassed = true;
+  }
+  return { passed, partnerPassed };
 }
 
 const contextCache = new Map<string, { rule: Rule; b: Bindings }[]>();
@@ -111,9 +139,11 @@ export function candidateCalls(a: Auction, hand: Hand, opts: BidOptions = {}): C
   const key = contextKey(a, seat);
   const out: Candidate[] = [];
   const seen = new Set<string>();
+  const flags = passedFlags(a, seat);
   for (const { rule, b } of rulesForContext(key)) {
     if (!enabled(rule, opts)) continue;
-    const ctx = { b, seat };
+    const ctx = { b, seat, ...flags };
+    if (rule.when && !rule.when(ctx)) continue;
     if (!rule.hand(hand, ctx)) continue;
     const call = rule.call(hand, ctx);
     if (!isLegal(a, call)) continue;
@@ -147,10 +177,13 @@ export function explainCall(a: Auction, call: Call, opts: BidOptions = {}): { me
   const key = contextKey(a);
   const out: { meaning: string; rule: Rule }[] = [];
   const target = callKey(call);
+  const seat = nextToCall(a);
+  const flags = passedFlags(a, seat);
   for (const rule of ALL_RULES) {
     if (!enabled(rule, opts)) continue;
     for (const pat of rule.after) {
       for (const b of matchPattern(pat, key)) {
+        if (rule.when && !rule.when({ b, seat, ...flags })) continue;
         // Probe the call function with a dummy hand to see what it would bid; rules whose
         // call depends on the hand are tested via their static description.
         let probe: Call | null = null;

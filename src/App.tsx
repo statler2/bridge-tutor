@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type Planned, composeSession } from './adaptive/composer';
+import { type Planned, composeSession, lessonPractice, probeOutcome, probePlan } from './adaptive/composer';
 import { levelName, START_RATING } from './adaptive/rating';
 import { dueCards } from './adaptive/srs';
 import { type Item, itemFromId } from './content/items';
@@ -8,8 +8,24 @@ import { run } from './engine/play/client';
 import { SKILLS } from './content/skills';
 import { overallRating, useStore } from './state/store';
 import { ItemView } from './ui/ItemView';
+import { ConventionCard, ConventionCheck, ConventionResults, LessonView } from './ui/ConventionViews';
+import { CONVENTION_BY_ID, OPTIONAL_INFO, type SelfRating } from './content/conventions';
 
-type Screen = { name: 'home' } | { name: 'session'; items: Planned[]; placement: boolean } | { name: 'progress' } | { name: 'settings' };
+export interface ItemResult {
+  id: string;
+  skill: string;
+  correct: boolean;
+}
+
+type Screen =
+  | { name: 'home' }
+  | { name: 'session'; items: Planned[]; placement: boolean; onComplete?: (results: ItemResult[]) => void }
+  | { name: 'progress' }
+  | { name: 'settings' }
+  | { name: 'conv-check' }
+  | { name: 'conv-results' }
+  | { name: 'conv-card' }
+  | { name: 'lesson'; id: string; from: 'home' | 'card' | 'results' };
 
 /** `#item=<id>` opens a one-problem session (handy for sharing and testing a problem). */
 function linkedItem(): Screen | null {
@@ -22,20 +38,71 @@ function linkedItem(): Screen | null {
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(() => linkedItem() ?? { name: 'home' });
+  const home = () => setScreen({ name: 'home' });
+  const openLesson = (from: 'home' | 'card' | 'results') => (id: string) => setScreen({ name: 'lesson', id, from });
   return (
     <div className="app">
       {screen.name === 'home' && <Home go={setScreen} />}
       {screen.name === 'session' && <Session
           items={screen.items}
           placement={screen.placement}
+          onComplete={screen.onComplete}
           exit={() => {
             if (location.hash) history.replaceState(null, '', location.pathname + location.search);
-            setScreen({ name: 'home' });
+            home();
           }}
         />}
-      {screen.name === 'progress' && <Progress back={() => setScreen({ name: 'home' })} />}
-      {screen.name === 'settings' && <Settings back={() => setScreen({ name: 'home' })} />}
+      {screen.name === 'progress' && <Progress back={home} />}
+      {screen.name === 'settings' && <Settings back={home} go={setScreen} />}
+      {screen.name === 'conv-check' && <CheckFlow go={setScreen} />}
+      {screen.name === 'conv-results' && <ConventionResults openLesson={openLesson('results')} done={home} />}
+      {screen.name === 'conv-card' && (
+        <ConventionCard back={() => setScreen({ name: 'settings' })} openLesson={openLesson('card')} rerun={() => setScreen({ name: 'conv-check' })} />
+      )}
+      {screen.name === 'lesson' && <Lesson id={screen.id} from={screen.from} go={setScreen} />}
     </div>
+  );
+}
+
+/** The yes / some / no form, then probe questions for the ones the user knows. */
+function CheckFlow({ go }: { go: (s: Screen) => void }) {
+  const st = useStore();
+  const finishCheck = (self: Record<string, SelfRating>, results: ItemResult[]) => {
+    st.setConventions(probeOutcome(self, results));
+    st.finishConvCheck();
+    go({ name: 'conv-results' });
+  };
+  return (
+    <ConventionCheck
+      back={() => go({ name: 'home' })}
+      skip={() => {
+        st.finishConvCheck();
+        go({ name: 'home' });
+      }}
+      start={(self) => {
+        st.setSelfRatings(self);
+        const items = probePlan(self);
+        if (!items.length) finishCheck(self, []);
+        else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, results) });
+      }}
+    />
+  );
+}
+
+function Lesson({ id, from, go }: { id: string; from: 'home' | 'card' | 'results'; go: (s: Screen) => void }) {
+  const setConvention = useStore((s) => s.setConvention);
+  const seen = useStore((s) => s.seen);
+  const back = () => go({ name: from === 'card' ? 'conv-card' : from === 'results' ? 'conv-results' : 'home' });
+  return (
+    <LessonView
+      id={id}
+      back={back}
+      practise={() => {
+        setConvention(id, 'on');
+        const skill = CONVENTION_BY_ID[id].skill!;
+        go({ name: 'session', placement: false, items: lessonPractice(skill, seen), onComplete: () => go({ name: 'home' }) });
+      }}
+    />
   );
 }
 
@@ -43,6 +110,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
   const st = useStore();
   const overall = overallRating(st.ratings);
   const due = dueCards(st.srs).length;
+  const nextLesson = OPTIONAL_INFO.find((c) => st.conventions[c.id] === 'learn');
   const start = (placement: boolean) =>
     go({
       name: 'session',
@@ -74,6 +142,24 @@ function Home({ go }: { go: (s: Screen) => void }) {
           </button>
         </section>
       )}
+      {st.placed && !st.convCheckDone && (
+        <section className="card hero">
+          <h2>Your conventions</h2>
+          <p>Tell me which extra conventions you play (new minor forcing, Michaels, Lebensohl and more). I’ll check them quickly and teach any that are new.</p>
+          <button className="primary" onClick={() => go({ name: 'conv-check' })}>
+            Check my conventions
+          </button>
+        </section>
+      )}
+      {nextLesson && (
+        <section className="card hero">
+          <h2>Next lesson: {nextLesson.name}</h2>
+          <p>{nextLesson.blurb}</p>
+          <button className="primary" onClick={() => go({ name: 'lesson', id: nextLesson.id, from: 'home' })}>
+            Start lesson
+          </button>
+        </section>
+      )}
       <section className="stats">
         <div>
           <span className="big">{overall ?? '—'}</span>
@@ -96,12 +182,24 @@ function Home({ go }: { go: (s: Screen) => void }) {
   );
 }
 
-function Session({ items, placement, exit }: { items: Planned[]; placement: boolean; exit: () => void }) {
+function Session({
+  items,
+  placement,
+  exit,
+  onComplete,
+}: {
+  items: Planned[];
+  placement: boolean;
+  exit: () => void;
+  /** replaces the usual end-of-session bookkeeping (convention check, lesson practice) */
+  onComplete?: (results: ItemResult[]) => void;
+}) {
   const record = useStore((s) => s.record);
   const finish = useStore((s) => s.finishSession);
   const [i, setI] = useState(0);
   const [score, setScore] = useState(0);
   const [answered, setAnswered] = useState(0);
+  const results = useRef<ItemResult[]>([]);
   const [built, setBuilt] = useState<{ i: number; item: Item | null } | null>(null);
   // background (worker-built) items are started one step early
   const early = useRef(new Map<number, Promise<Item | null>>());
@@ -140,14 +238,21 @@ function Session({ items, placement, exit }: { items: Planned[]; placement: bool
   if (i >= items.length) {
     return (
       <div className="screen summary">
-        <h2>{placement ? 'Placement complete' : 'Session complete'}</h2>
+        <h2>{onComplete ? 'All done' : placement ? 'Placement complete' : 'Session complete'}</h2>
         <p className="big">
           {score} / {answered}
         </p>
-        <p>{placement ? 'Your skill map is seeded. Sessions will now target your weakest areas.' : 'Missed problems will come back for review.'}</p>
+        <p>
+          {onComplete
+            ? 'Missed problems will come back for review.'
+            : placement
+              ? 'Your skill map is seeded. Sessions will now target your weakest areas.'
+              : 'Missed problems will come back for review.'}
+        </p>
         <button
           className="primary"
           onClick={() => {
+            if (onComplete) return onComplete(results.current);
             finish(placement);
             exit();
           }}
@@ -179,6 +284,8 @@ function Session({ items, placement, exit }: { items: Planned[]; placement: bool
           item={item}
           onDone={({ correct }) => {
             record({ id: item.id, skill: item.skill, difficulty: item.difficulty, correct, placement });
+            results.current.push({ id: item.id, skill: item.skill, correct });
+            items[i].onResult?.(correct);
             if (correct) setScore((s) => s + 1);
             setAnswered((s) => s + 1);
             setI((x) => x + 1);
@@ -191,7 +298,10 @@ function Session({ items, placement, exit }: { items: Planned[]; placement: bool
 
 function Progress({ back }: { back: () => void }) {
   const ratings = useStore((s) => s.ratings);
-  const groups = useMemo(() => [...new Set(SKILLS.map((s) => s.group))], []);
+  const conv = useStore((s) => s.conventions);
+  // optional-convention skills appear once switched on (or once tested in the check)
+  const shown = useMemo(() => SKILLS.filter((s) => !s.convention || conv[s.convention] === 'on' || ratings[s.id]), [conv, ratings]);
+  const groups = useMemo(() => [...new Set(shown.map((s) => s.group))], [shown]);
   return (
     <div className="screen progress">
       <div className="topbar">
@@ -203,7 +313,7 @@ function Progress({ back }: { back: () => void }) {
       {groups.map((g) => (
         <section key={g}>
           <h3>{g}</h3>
-          {SKILLS.filter((s) => s.group === g).map((s) => {
+          {shown.filter((s) => s.group === g).map((s) => {
             const r = ratings[s.id];
             const val = r?.r ?? START_RATING;
             const pct = Math.max(4, Math.min(100, ((val - 700) / 900) * 100));
@@ -225,8 +335,10 @@ function Progress({ back }: { back: () => void }) {
   );
 }
 
-function Settings({ back }: { back: () => void }) {
+function Settings({ back, go }: { back: () => void; go: (s: Screen) => void }) {
   const reset = useStore((s) => s.reset);
+  const status = useStore((s) => s.conventions);
+  const extras = OPTIONAL_INFO.filter((c) => status[c.id] === 'on').map((c) => c.name);
   return (
     <div className="screen settings">
       <div className="topbar">
@@ -241,7 +353,8 @@ function Settings({ back }: { back: () => void }) {
           15–17 1NT · Stayman · Jacoby & Texas transfers · Forcing 1NT · Jacoby 2NT · Splinters · Strong 2♣ · Weak twos · RKCB 1430 · Negative
           doubles · Takeout doubles · DONT
         </p>
-        <p className="muted">Convention toggles and new conventions (NMF, 4SF, Michaels, Lebensohl…) arrive in a later update.</p>
+        <p className="muted">{extras.length ? `Extras switched on: ${extras.join(' · ')}` : 'No extra conventions switched on yet.'}</p>
+        <button onClick={() => go({ name: 'conv-card' })}>Convention card</button>
       </section>
       <section className="card">
         <h3>Progress</h3>
