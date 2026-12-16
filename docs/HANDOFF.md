@@ -61,7 +61,10 @@
 - A convention switched on 21+ days ago gets a one-off "Quick refresher" on home (2 probe questions; a miss opens the lesson). `convOnAt` / `refreshed` in the store.
 - Players on this device (Settings): each profile stores its data under its own localStorage key (`state/profiles.ts`; the first player keeps `bridge-tutor-v1`, so existing progress becomes "Player 1"). Switching repoints the persist key and rehydrates.
 
-**Tests:** 296 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
+- Rating explainer ("What does my rating mean?" on home, the Skill map and the level-check result): chess-style rating in plain words plus the level bands (`LEVELS` in `adaptive/rating.ts`, `RatingInfo` in `ui/Explainers.tsx`).
+- Unfinished daily sessions are saved (`openSession` in the store: position, score, the problem on screen). Home then offers "Carry on" (that problem rebuilt from its id, plus fresh problems for the rest) or "Start fresh". Placement, re-checks and lesson practice aren't saved.
+
+**Tests:** 297 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
 
 ### Next
 - Check solver speed on a real iPhone. In Node, a full notrump deal averages ~0.75 s (worst ~4–5 s); suit contracts ~0.3 s. Robot defenders cap their sampling with a node budget (`DEFAULT_BUDGET` in `defender.ts`, ≥2 layouts), so an early notrump defender card takes up to ~2 s in Node. Lower the budget if the phone feels sluggish.

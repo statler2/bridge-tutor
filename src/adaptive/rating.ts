@@ -38,11 +38,16 @@ export function updateRating(
   return { r, n: cur.n + 1, recent: [...cur.recent, score >= 0.5 ? 1 : 0].slice(-20) };
 }
 
+/** Rating bands, lowest first, with what a typical player at that level can do. */
+export const LEVELS: { min: number; name: string; blurb: string }[] = [
+  { min: -Infinity, name: 'Developing', blurb: 'Learning the basics: counting points, opening bids and simple replies.' },
+  { min: 900, name: 'Improver', blurb: 'Sound openings and raises; getting to grips with 1NT, Stayman and transfers.' },
+  { min: 1050, name: 'Intermediate', blurb: 'Knows the core system; starting on 2/1 auctions, overcalls and doubles.' },
+  { min: 1200, name: 'Strong intermediate', blurb: 'Handles game-forcing auctions, competitive bidding and standard card play.' },
+  { min: 1350, name: 'Advanced', blurb: 'Slam bidding, close competitive decisions and harder play problems.' },
+  { min: 1500, name: 'Expert', blurb: 'Solves the hardest problems in the app most of the time.' },
+];
+
 export function levelName(r: number): string {
-  if (r < 900) return 'Developing';
-  if (r < 1050) return 'Improver';
-  if (r < 1200) return 'Intermediate';
-  if (r < 1350) return 'Strong intermediate';
-  if (r < 1500) return 'Advanced';
-  return 'Expert';
+  return LEVELS.findLast((l) => r >= l.min)!.name;
 }

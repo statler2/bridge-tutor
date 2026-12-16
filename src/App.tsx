@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type Planned, composeSession, lessonPractice, probeOutcome, probePlan } from './adaptive/composer';
 import { levelName, START_RATING } from './adaptive/rating';
+import { RatingInfo } from './ui/Explainers';
 import { dueCards } from './adaptive/srs';
 import { type Item, itemFromId } from './content/items';
 import { isPlayHeavy } from './content/play';
@@ -21,7 +22,7 @@ export interface ItemResult {
 
 type Screen =
   | { name: 'home' }
-  | { name: 'session'; items: Planned[]; placement: boolean; onComplete?: (results: ItemResult[]) => void }
+  | { name: 'session'; items: Planned[]; placement: boolean; onComplete?: (results: ItemResult[]) => void; daily?: SessionBase }
   | { name: 'progress' }
   | { name: 'settings' }
   | { name: 'conv-check' }
@@ -30,13 +31,26 @@ type Screen =
   | { name: 'conv-card'; from?: 'home' | 'settings' }
   | { name: 'lesson'; id: string; from: 'home' | 'card' | 'results' };
 
+/** Rebuild a problem from its id (play-heavy ones in the worker). */
+const rebuild = (id: string, label = ''): Planned => ({
+  label,
+  build: () => (isPlayHeavy(id) ? (run('buildItem', id) as Promise<Item | null>) : itemFromId(id)),
+  background: isPlayHeavy(id),
+});
+
+/** Where a daily session starts from: fresh, or part-way when resuming. */
+interface SessionBase {
+  done: number;
+  score: number;
+  answered: number;
+}
+
 /** `#item=<id>` opens a one-problem session (handy for sharing and testing a problem). */
 function linkedItem(): Screen | null {
   const m = /^#item=(.+)$/.exec(location.hash);
   if (!m) return null;
   const id = decodeURIComponent(m[1]);
-  const build = () => (isPlayHeavy(id) ? (run('buildItem', id) as Promise<Item | null>) : itemFromId(id));
-  return { name: 'session', placement: false, items: [{ label: 'Building…', build }] };
+  return { name: 'session', placement: false, items: [rebuild(id, 'Building…')] };
 }
 
 export default function App() {
@@ -50,6 +64,7 @@ export default function App() {
           items={screen.items}
           placement={screen.placement}
           onComplete={screen.onComplete}
+          daily={screen.daily}
           exit={() => {
             if (location.hash) history.replaceState(null, '', location.pathname + location.search);
             home();
@@ -156,6 +171,7 @@ function LevelResult({ done }: { done: () => void }) {
         {diff !== null && (diff > 0 ? ` · up ${diff}` : diff < 0 ? ` · down ${-diff}` : ' · no change')}
       </p>
       <p className="muted">Your skill map is updated, and sessions now aim at the new level.</p>
+      <RatingInfo rating={after} />
       <button className="primary" onClick={done}>
         Done
       </button>
@@ -173,12 +189,27 @@ function Home({ go }: { go: (s: Screen) => void }) {
   const recheck = levelCheckDue(st);
   const refresh = refresherDue(st);
   const refreshInfo = refresh ? CONVENTION_BY_ID[refresh] : null;
-  const start = (placement: boolean) =>
+  const start = (placement: boolean) => {
+    if (!placement) st.setOpenSession(null);
     go({
       name: 'session',
       placement,
       items: composeSession({ ratings: st.ratings, srs: st.srs, seen: st.seen, size: placement ? 12 : 8, placement }),
+      ...(placement ? {} : { daily: { done: 0, score: 0, answered: 0 } }),
     });
+  };
+  const open = st.placed ? st.openSession : null;
+  const resume = () => {
+    if (!open) return;
+    const left = open.total - open.done - (open.current ? 1 : 0);
+    const rest = left > 0 ? composeSession({ ratings: st.ratings, srs: st.srs, seen: st.seen, size: left }).slice(0, left) : [];
+    go({
+      name: 'session',
+      placement: false,
+      items: [...(open.current ? [rebuild(open.current)] : []), ...rest],
+      daily: { done: open.done, score: open.score, answered: open.answered },
+    });
+  };
   return (
     <div className="screen home">
       <header>
@@ -196,6 +227,21 @@ function Home({ go }: { go: (s: Screen) => void }) {
           <p>Twelve problems across the system — bidding decisions, concepts, reading auctions, a full deal with a robot partner and an opening lead. After this, every session adapts to you.</p>
           <button className="primary" onClick={() => start(true)}>
             Start placement
+          </button>
+        </section>
+      ) : open ? (
+        <section className="card hero">
+          <h2>Unfinished session</h2>
+          <p>
+            You stopped at problem {open.done + 1} of {open.total}
+            {open.answered ? ` (${open.score} of ${open.answered} right so far)` : ''}. Carry on, or start a new set. Answers you’ve
+            already given count either way.
+          </p>
+          <button className="primary" onClick={resume}>
+            Carry on
+          </button>
+          <button className="secondary" onClick={() => start(false)}>
+            Start fresh
           </button>
         </section>
       ) : (
@@ -261,6 +307,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
           <span className="big">{st.history.length}</span>
           <span>problems</span>
         </div>
+        <RatingInfo rating={overall} />
       </section>
       <nav className="links">
         <button onClick={() => go({ name: 'progress' })}>Skill map</button>
@@ -275,10 +322,13 @@ function Session({
   placement,
   exit,
   onComplete,
+  daily,
 }: {
   items: Planned[];
   placement: boolean;
   exit: () => void;
+  /** a daily session: saved as it goes, so it can be resumed after leaving */
+  daily?: SessionBase;
   /** replaces the usual end-of-session bookkeeping (convention check, lesson practice) */
   onComplete?: (results: ItemResult[]) => void;
 }) {
@@ -289,6 +339,16 @@ function Session({
   const [answered, setAnswered] = useState(0);
   const results = useRef<ItemResult[]>([]);
   const [built, setBuilt] = useState<{ i: number; item: Item | null } | null>(null);
+  const base = daily ?? { done: 0, score: 0, answered: 0 };
+  const total = base.done + items.length;
+  const saveOpen = useStore((s) => s.setOpenSession);
+  // keep a daily session's place, so leaving (or the phone closing the app) doesn't lose it
+  useEffect(() => {
+    if (!daily) return;
+    if (i >= items.length) return saveOpen(null);
+    const current = built && built.i === i ? (built.item?.id ?? null) : null;
+    saveOpen({ at: Date.now(), total, done: daily.done + i, score: daily.score + score, answered: daily.answered + answered, current });
+  }, [daily, i, built, score, answered, total, items.length, saveOpen]);
   // background (worker-built) items are started one step early
   const early = useRef(new Map<number, Promise<Item | null>>());
   useEffect(() => {
@@ -328,7 +388,7 @@ function Session({
       <div className="screen summary">
         <h2>{onComplete ? 'All done' : placement ? 'Placement complete' : 'Session complete'}</h2>
         <p className="big">
-          {score} / {answered}
+          {base.score + score} / {base.answered + answered}
         </p>
         <p>
           {onComplete
@@ -358,10 +418,10 @@ function Session({
           ✕
         </button>
         <div className="progress-bar">
-          <div style={{ width: `${(i / items.length) * 100}%` }} />
+          <div style={{ width: `${((base.done + i) / total) * 100}%` }} />
         </div>
         <span className="count">
-          {i + 1}/{items.length}
+          {base.done + i + 1}/{total}
         </span>
       </div>
       {!item ? (
@@ -398,6 +458,7 @@ function Progress({ back }: { back: () => void }) {
         </button>
         <h2>Skill map</h2>
       </div>
+      <RatingInfo rating={overallRating(ratings)} />
       {groups.map((g) => (
         <section key={g}>
           <h3>{g}</h3>

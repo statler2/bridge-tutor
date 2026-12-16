@@ -40,6 +40,9 @@ interface State {
   levelChecks: LevelCheck[];
   /** Overall level when the current re-check started. */
   pendingBefore: number | null;
+  /** A daily session left part-way through (so it can be resumed). */
+  openSession: OpenSession | null;
+  setOpenSession: (o: OpenSession | null) => void;
   startLevelCheck: () => void;
   markRefreshed: (id: string) => void;
   setConvention: (id: string, status: ConvStatus) => void;
@@ -49,6 +52,17 @@ interface State {
   record: (a: { id: string; skill: string; difficulty: number; correct: boolean; placement: boolean }) => void;
   finishSession: (placement: boolean) => void;
   reset: () => void;
+}
+
+export interface OpenSession {
+  at: number;
+  total: number;
+  /** problems finished */
+  done: number;
+  score: number;
+  answered: number;
+  /** the problem on screen when the session was left (shown first on resume) */
+  current: string | null;
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -69,6 +83,7 @@ const initial = {
   refreshed: {} as Record<string, number>,
   levelChecks: [] as LevelCheck[],
   pendingBefore: null as number | null,
+  openSession: null as OpenSession | null,
 };
 
 /** A player's saved data with nothing in it (used for a new profile). */
@@ -89,6 +104,7 @@ export const useStore = create<State>()(
         set((s) => ({ conventions: { ...s.conventions, [id]: status }, convOnAt: onTimes(s.conventions, { [id]: status }, s.convOnAt) })),
       setConventions: (patch) => set((s) => ({ conventions: { ...s.conventions, ...patch }, convOnAt: onTimes(s.conventions, patch, s.convOnAt) })),
       startLevelCheck: () => set((s) => ({ pendingBefore: overallRating(s.ratings) })),
+      setOpenSession: (o) => set({ openSession: o }),
       markRefreshed: (id) => set((s) => ({ refreshed: { ...s.refreshed, [id]: Date.now() } })),
       setSelfRatings: (r) => set({ selfRatings: r }),
       finishConvCheck: () => set({ convCheckDone: true }),
