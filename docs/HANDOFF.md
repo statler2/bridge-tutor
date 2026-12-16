@@ -56,7 +56,12 @@
 
 **Answer explainers (from Rohan's phone testing):** bidding answers have a collapsible "Why?" (`ui/Explainers.tsx`, `contextOptions` in `bidder.ts`) listing each option in the spot and whether the hand qualifies; wrong answers get "Read more" (`content/notes.ts`, lessons for optional conventions); "I don't know this yet" counts as a miss; Settings shows the build version (`__APP_VERSION__`).
 
-**Tests:** 286 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
+**Re-checks and players:**
+- "Re-check my level" (Settings → Your level, and a home nudge 30 days after the last check once 40+ problems have been answered since) runs a 12-problem placement and shows before → after (`levelChecks` in the store, `adaptive/reminders.ts`).
+- A convention switched on 21+ days ago gets a one-off "Quick refresher" on home (2 probe questions; a miss opens the lesson). `convOnAt` / `refreshed` in the store.
+- Players on this device (Settings): each profile stores its data under its own localStorage key (`state/profiles.ts`; the first player keeps `bridge-tutor-v1`, so existing progress becomes "Player 1"). Switching repoints the persist key and rehydrates.
+
+**Tests:** 296 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
 
 ### Next
 - Check solver speed on a real iPhone. In Node, a full notrump deal averages ~0.75 s (worst ~4–5 s); suit contracts ~0.3 s. Robot defenders cap their sampling with a node budget (`DEFAULT_BUDGET` in `defender.ts`, ≥2 layouts), so an early notrump defender card takes up to ~2 s in Node. Lower the budget if the phone feels sluggish.

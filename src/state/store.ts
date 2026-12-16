@@ -4,6 +4,12 @@ import { type SkillRating, updateRating } from '../adaptive/rating';
 import { type SrsCard, scheduleHit, scheduleMiss } from '../adaptive/srs';
 import type { ConvStatus, SelfRating } from '../content/conventions';
 
+export interface LevelCheck {
+  at: number;
+  before: number | null;
+  after: number | null;
+}
+
 export interface Attempt {
   id: string;
   skill: string;
@@ -26,6 +32,16 @@ interface State {
   selfRatings: Record<string, SelfRating>;
   /** Has the convention check been completed (or skipped)? */
   convCheckDone: boolean;
+  /** When each optional convention was last switched on (for the refresher check). */
+  convOnAt: Record<string, number>;
+  /** When each convention's refresher check was done. */
+  refreshed: Record<string, number>;
+  /** Placement and re-check results, oldest first. */
+  levelChecks: LevelCheck[];
+  /** Overall level when the current re-check started. */
+  pendingBefore: number | null;
+  startLevelCheck: () => void;
+  markRefreshed: (id: string) => void;
   setConvention: (id: string, status: ConvStatus) => void;
   setConventions: (patch: Record<string, ConvStatus>) => void;
   setSelfRatings: (r: Record<string, SelfRating>) => void;
@@ -49,14 +65,31 @@ const initial = {
   conventions: {} as Record<string, ConvStatus>,
   selfRatings: {} as Record<string, SelfRating>,
   convCheckDone: false,
+  convOnAt: {} as Record<string, number>,
+  refreshed: {} as Record<string, number>,
+  levelChecks: [] as LevelCheck[],
+  pendingBefore: null as number | null,
 };
+
+/** A player's saved data with nothing in it (used for a new profile). */
+export const EMPTY_PLAYER = initial;
+
+/** Statuses → when newly switched-on conventions were switched on. */
+function onTimes(prev: Record<string, ConvStatus>, next: Record<string, ConvStatus>, at: Record<string, number>) {
+  const out = { ...at };
+  for (const [id, st] of Object.entries(next)) if (st === 'on' && prev[id] !== 'on') out[id] = Date.now();
+  return out;
+}
 
 export const useStore = create<State>()(
   persist(
     (set) => ({
       ...initial,
-      setConvention: (id, status) => set((s) => ({ conventions: { ...s.conventions, [id]: status } })),
-      setConventions: (patch) => set((s) => ({ conventions: { ...s.conventions, ...patch } })),
+      setConvention: (id, status) =>
+        set((s) => ({ conventions: { ...s.conventions, [id]: status }, convOnAt: onTimes(s.conventions, { [id]: status }, s.convOnAt) })),
+      setConventions: (patch) => set((s) => ({ conventions: { ...s.conventions, ...patch }, convOnAt: onTimes(s.conventions, patch, s.convOnAt) })),
+      startLevelCheck: () => set((s) => ({ pendingBefore: overallRating(s.ratings) })),
+      markRefreshed: (id) => set((s) => ({ refreshed: { ...s.refreshed, [id]: Date.now() } })),
       setSelfRatings: (r) => set({ selfRatings: r }),
       finishConvCheck: () => set({ convCheckDone: true }),
       record: ({ id, skill, difficulty, correct, placement }) =>
@@ -81,7 +114,10 @@ export const useStore = create<State>()(
           const d = today();
           let count = s.streak.count;
           if (s.streak.day !== d) count = s.streak.day === yesterday() ? count + 1 : 1;
-          return { placed: s.placed || placement, sessionsDone: s.sessionsDone + 1, streak: { day: d, count } };
+          const levelChecks = placement
+            ? [...s.levelChecks, { at: Date.now(), before: s.pendingBefore, after: overallRating(s.ratings) }]
+            : s.levelChecks;
+          return { placed: s.placed || placement, sessionsDone: s.sessionsDone + 1, streak: { day: d, count }, levelChecks, pendingBefore: null };
         }),
       reset: () => set(initial),
     }),

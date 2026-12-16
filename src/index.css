@@ -999,3 +999,36 @@ ul.why-list li.book {
   margin: 0;
   line-height: 1.4;
 }
+
+button.link.player {
+  align-self: flex-start;
+  padding: 6px 0 0;
+  font-size: 14px;
+}
+.player-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+}
+.player-row input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #d9d5c9;
+  background: transparent;
+  color: var(--ink);
+}
+.player-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  .player-row input {
+    border-color: #3a433e;
+  }
+}
