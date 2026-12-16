@@ -33,6 +33,7 @@ import {
   isLegal,
   lastBid,
   nextToCall,
+  sameCall,
   seatOfCall,
 } from './auction';
 import { type BidOptions, candidateCalls, conventionsKey } from './bidder';
@@ -66,6 +67,10 @@ const FULL: Picture = { hcp: [0, 37], len: { S: [0, 13], H: [0, 13], D: [0, 13],
 
 /** Fewer samples deep in an auction: those prefixes are rarely reused. */
 const samplesFor = (len: number) => (len <= 4 ? 800 : len <= 8 ? 360 : 200);
+/** Fewest hands consistent with the seat's earlier calls needed to use them alone. */
+const MIN_CONSISTENT = 6;
+/** Extra draws (× the sample size) spent finding hands consistent with earlier calls. */
+const EXTRA_TRIES = 2;
 const showsCache = new Map<string, Map<string, Shows>>();
 
 function prefixKey(a: Auction): string {
@@ -114,19 +119,44 @@ function hashString(str: string): number {
 function sampleAt(prefix: Auction, opts: BidOptions): Map<string, Shows> {
   // seeded per prefix so results never depend on what was sampled before
   const sampleRng = seededRng(hashString(prefixKey(prefix)));
-  const buckets = new Map<string, { hands: Hand[]; d: Decision[] }>();
-  {
-    const N = samplesFor(prefix.calls.length);
-    for (let i = 0; i < N; i++) {
-      const h = i % 2 ? randomHand(sampleRng) : stratifiedHand(sampleRng);
-      const d = decide(prefix, h, opts);
-      const k = callKey(d.call);
-      let b = buckets.get(k);
-      if (!b) buckets.set(k, (b = { hands: [], d: [] }));
-      b.hands.push(h);
-      b.d.push(d);
+  type Bucket = { hands: Hand[]; d: Decision[] };
+  const add = (m: Map<string, Bucket>, h: Hand, d: Decision) => {
+    const k = callKey(d.call);
+    let b = m.get(k);
+    if (!b) m.set(k, (b = { hands: [], d: [] }));
+    b.hands.push(h);
+    b.d.push(d);
+  };
+  const draw = (i: number) => (i % 2 ? randomHand(sampleRng) : stratifiedHand(sampleRng));
+  const N = samplesFor(prefix.calls.length);
+  const all = new Map<string, Bucket>();
+  // Hands that would also have made this seat's earlier calls: a 1NT rebid after 1♦ is
+  // read from hands that opened 1♦, not from every hand that would rebid 1NT.
+  const mine = new Map<string, Bucket>();
+  const seat = nextToCall(prefix);
+  const earlier = prefix.calls.map((c, i) => ({ c, i })).filter(({ i }) => seatOfCall(prefix, i) === seat);
+  const fits = (h: Hand) =>
+    earlier.every(({ c, i }) => sameCall(decide({ dealer: prefix.dealer, calls: prefix.calls.slice(0, i) }, h, opts).call, c));
+  let kept = 0;
+  for (let i = 0; i < N; i++) {
+    const h = draw(i);
+    const d = decide(prefix, h, opts);
+    add(all, h, d);
+    if (earlier.length && fits(h)) {
+      add(mine, h, d);
+      kept++;
     }
   }
+  // top up the consistent sample (bounded, so a rare auction stays cheap)
+  if (earlier.length && kept > 0)
+    for (let t = 0; t < N * EXTRA_TRIES && kept < N / 4; t++) {
+      const h = draw(t);
+      if (!fits(h)) continue;
+      add(mine, h, decide(prefix, h, opts));
+      kept++;
+    }
+  const buckets = new Map(all);
+  for (const [k, b] of mine) if (b.hands.length >= MIN_CONSISTENT) buckets.set(k, b);
   const out = new Map<string, Shows>();
   for (const [k, b] of buckets) {
     const hs = b.hands.map(hcp).sort((x, y) => x - y);
@@ -350,6 +380,16 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
   let mine = hcp(hand);
   if (fit) mine = suitLength(hand, fit) <= P.len[fit][0] ? supportPoints(hand, fit) : mine + lengthPoints(hand);
   const total = mine + pEst;
+  // Partner's range is narrow (e.g. a 12–14 1NT rebid): count on game only when it's there
+  // opposite their minimum, and invite when it's there opposite their maximum. After
+  // partner's own invitation, accept when their maximum makes game.
+  const width = P.hcp[1] - P.hcp[0];
+  const limited = width <= 4;
+  const pInvited = pLast?.shows.forcing === 'INV' && !interferedSince;
+  const atMin = mine + P.hcp[0];
+  const atMax = mine + Math.min(P.hcp[1], 30);
+  const gameValues = pInvited ? atMax >= 25 : limited ? atMin >= 25 : total >= 25;
+  const inviteValues = limited ? atMax >= 25 : total >= 23 && width >= 3;
 
   const oppSuits = new Set<Suit>();
   for (const c of h) if (!sameSide(c.seat, me) && c.call.type === 'bid' && c.call.strain !== 'N') oppSuits.add(c.call.strain);
@@ -374,7 +414,7 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
       target = fit ? bid(6, fit) : bid(6, 'N');
       why = 'Slam values';
     }
-  } else if (total >= 25 || gf) {
+  } else if (gameValues || gf) {
     const pSetTrumpCheaply =
       gf && fit && pLast?.call.type === 'bid' && pLast.call.strain === fit && pLast.call.level === 3 && MAJORS.includes(fit);
     if (pSetTrumpCheaply && total >= 31 && !usedBlackwood && isLegal(a, bid(4, 'N'))) {
@@ -385,21 +425,25 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
       why = `Sets ${SUIT_SYMBOL[fit]} as trumps below game — slam interest (game is already forced)`;
     } else if (fit && MAJORS.includes(fit)) {
       target = gameIn(fit);
-      why = `Game: ${SUIT_SYMBOL[fit]} fit and ≈${Math.round(total)} combined${gf ? ' — fast arrival (no slam interest)' : ''}`;
+      why = `Game: ${SUIT_SYMBOL[fit]} fit and ≈${limited && !gf ? `${atMin}–${atMax}` : Math.round(total)} combined${gf ? ' — fast arrival (no slam interest)' : ''}`;
     } else if (unstopped.length && fit) {
       target = gameIn(fit);
       why = `Game in the minor: no stopper in ${unstopped.map((s) => SUIT_SYMBOL[s]).join('')}`;
     } else {
       target = bid(3, 'N');
-      why = `Game in notrump: ≈${Math.round(total)} combined, no major fit`;
+      why = limited && !gf ? `Game in notrump: ≈${atMin}–${atMax} combined, no major fit` : `Game in notrump: ≈${Math.round(total)} combined, no major fit`;
     }
-  } else if (total >= 23 && !alreadyInvited && P.hcp[1] - P.hcp[0] >= 3) {
+  } else if (inviteValues && !alreadyInvited && !pInvited) {
     if (fit && isLegal(a, bid(3, fit)) && curLevelIdx < bidIndex(3, fit)) {
       target = bid(3, fit);
-      why = `Invitational raise: ${SUIT_SYMBOL[fit]} fit, ≈${Math.round(total)} combined`;
+      why = limited
+        ? `Invitational raise: ${SUIT_SYMBOL[fit]} fit, ≈${atMin}–${atMax} combined, game only if partner is maximum`
+        : `Invitational raise: ${SUIT_SYMBOL[fit]} fit, ≈${Math.round(total)} combined`;
     } else if (!fit && isLegal(a, bid(2, 'N'))) {
       target = bid(2, 'N');
-      why = 'Invitational: about 23–24 combined, no fit';
+      why = limited
+        ? `Invitational: ≈${atMin}–${atMax} combined, game only if partner is maximum`
+        : 'Invitational: about 23–24 combined, no fit';
     }
   }
 

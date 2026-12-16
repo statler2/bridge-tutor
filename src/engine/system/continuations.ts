@@ -83,6 +83,42 @@ export const CONTINUATIONS: Rule[] = [
     priority: 76,
   },
   {
+    id: 'o1-new-1',
+    convention: 'core',
+    skill: 'openings',
+    after: ['W:1C P 1D P'],
+    hand: (h) => (L(h, 'H') >= 4 || L(h, 'S') >= 4) && hcp(h) <= 18,
+    call: (h) => bid(1, L(h, 'H') >= 4 ? 'H' : 'S'),
+    meaning: 'A four-card major at the one level (hearts first with both), 12–18',
+    forcing: 'NF',
+    priority: 76,
+  },
+  {
+    id: 'o1-jump-shift',
+    convention: 'core',
+    skill: 'openings',
+    after: O1,
+    hand: (h, c) => !!secondSuit(h, c.b.x, c.b.Y) && hcp(h) >= 19,
+    call: (h, c) => {
+      const s = secondSuit(h, c.b.x, c.b.Y)!;
+      return bid(RANK[s] > RANK[c.b.Y] ? 2 : 3, s);
+    },
+    meaning: 'Jump shift: 4+ cards in a new suit, 19+ (game forcing)',
+    forcing: 'GF',
+    priority: 77,
+  },
+  {
+    id: 'o1-3NT',
+    convention: 'core',
+    skill: 'openings',
+    after: O1,
+    hand: (h, c) => L(h, c.b.x) >= 6 && hcp(h) >= 19,
+    call: fixed(bid(3, 'N')),
+    meaning: 'Long strong suit and 19+: bid game in notrump',
+    forcing: 'SO',
+    priority: 75,
+  },
+  {
     id: 'o1-reverse',
     convention: 'core',
     skill: 'openings',

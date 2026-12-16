@@ -64,7 +64,7 @@
 - Rating explainer ("What does my rating mean?" on home, the Skill map and the level-check result): chess-style rating in plain words plus the level bands (`LEVELS` in `adaptive/rating.ts`, `RatingInfo` in `ui/Explainers.tsx`).
 - Unfinished daily sessions are saved (`openSession` in the store: position, score, the problem on screen). Home then offers "Carry on" (that problem rebuilt from its id, plus fresh problems for the rest) or "Start fresh". Placement, re-checks and lesson practice aren't saved.
 
-**Tests:** 297 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
+**Tests:** 299 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
 
 ### Next
 - Check solver speed on a real iPhone. In Node, a full notrump deal averages ~0.75 s (worst ~4–5 s); suit contracts ~0.3 s. Robot defenders cap their sampling with a node budget (`DEFAULT_BUDGET` in `defender.ts`, ≥2 layouts), so an early notrump defender card takes up to ~2 s in Node. Lower the budget if the phone feels sluggish.
@@ -122,6 +122,8 @@
 - Higher `priority` wins when several rules match.
 
 ## Gotchas
+- Inference (`sampleAt` in `robot.ts`) reads a call from sampled hands that would also have made the same seat's earlier calls (topped up with extra draws, at least 6 hands, else all hands). Without this, a 1NT rebid after 1♦ was read as 11–20, and the robot jumped to 3NT with 10 HCP opposite 12–14.
+- The captain treats a narrow partner range (≤4 HCP wide) by its ends: game when it's there opposite partner's minimum, invite when only opposite the maximum, accept an invitation when partner's maximum makes game.
 - Robot inference is seeded per auction prefix, so keep it deterministic. Problem ids must rebuild identically, and that's tested.
 - The robot fallback logic must never choose a forced 4NT. In inference, when two calls disagree, the earlier call's picture wins.
 - Card-play items and robot card play always go through `run()` (the worker); never call the solver on the main thread in the app.
