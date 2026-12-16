@@ -406,28 +406,27 @@ export function PlayView({ item, onDone }: { item: PlayItem; onDone: (o: Outcome
             {helped && success ? ' (With help — it counts as practice.)' : ''}
             {attempts > 1 && firstResult === false ? ' Retries are practice; the first attempt is what counts.' : ''}
           </p>
-          {puzzle && item.solution && (
-            <>
-              {!showSolution ? (
-                <button className="link" onClick={() => setShowSolution(true)}>
-                  Show the solution
-                </button>
-              ) : (
-                <p>
-                  <Rich text={item.solution} />
-                </p>
-              )}
-            </>
+          {puzzle && item.solution && showSolution && (
+            <p>
+              <Rich text={item.solution} />
+            </p>
           )}
-          {!puzzle && !review && (
-            <button className="link" onClick={startReview}>
-              Review my play
+          <div className="link-row">
+            {puzzle && item.solution && !showSolution && (
+              <button className="link" onClick={() => setShowSolution(true)}>
+                Show the solution
+              </button>
+            )}
+            {!puzzle && !review && (
+              <button className="link" onClick={startReview}>
+                Review my play
+              </button>
+            )}
+            <button className="link" onClick={() => setShowDeal((x) => !x)}>
+              {showDeal ? 'Hide' : 'Show'} the full deal
             </button>
-          )}
+          </div>
           {review && <ReviewList st={st} startIndex={item.start.length} review={review} />}
-          <button className="link" onClick={() => setShowDeal((x) => !x)}>
-            {showDeal ? 'Hide' : 'Show'} the full deal
-          </button>
           {showDeal && <DealDiagram deal={item.deal} labels={{ S: 'South (you)', N: 'North (dummy)' }} />}
         </div>
       )}
