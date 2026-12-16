@@ -52,6 +52,16 @@ describe('convention check', () => {
     expect(out.drury).toBe('learn'); // unanswered counts as "no"
   });
 
+  it('switches off what the user did not choose to play', () => {
+    const out = probeOutcome({ nmf: 'yes' }, [
+      { skill: 'nmf', correct: true },
+      { skill: 'nmf', correct: true },
+    ], ['nmf', 'gerber']);
+    expect(out.nmf).toBe('on');
+    expect(out.gerber).toBe('learn');
+    expect(out.michaels).toBe('off');
+  });
+
   it('only practises convention skills that are switched on', () => {
     expect(liveSkills().some((s) => s.id === 'michaels')).toBe(false);
     setActiveConventions([...BASELINE_CONVENTIONS, 'michaels']);

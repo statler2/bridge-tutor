@@ -24,7 +24,7 @@ type Screen =
   | { name: 'settings' }
   | { name: 'conv-check' }
   | { name: 'conv-results' }
-  | { name: 'conv-card' }
+  | { name: 'conv-card'; from?: 'home' | 'settings' }
   | { name: 'lesson'; id: string; from: 'home' | 'card' | 'results' };
 
 /** `#item=<id>` opens a one-problem session (handy for sharing and testing a problem). */
@@ -57,7 +57,7 @@ export default function App() {
       {screen.name === 'conv-check' && <CheckFlow go={setScreen} />}
       {screen.name === 'conv-results' && <ConventionResults openLesson={openLesson('results')} done={home} />}
       {screen.name === 'conv-card' && (
-        <ConventionCard back={() => setScreen({ name: 'settings' })} openLesson={openLesson('card')} rerun={() => setScreen({ name: 'conv-check' })} />
+        <ConventionCard back={() => setScreen(screen.from === 'home' ? { name: 'home' } : { name: 'settings' })} openLesson={openLesson('card')} rerun={() => setScreen({ name: 'conv-check' })} />
       )}
       {screen.name === 'lesson' && <Lesson id={screen.id} from={screen.from} go={setScreen} />}
     </div>
@@ -67,10 +67,10 @@ export default function App() {
 /** The yes / some / no form, then probe questions for the ones the user knows. */
 function CheckFlow({ go }: { go: (s: Screen) => void }) {
   const st = useStore();
-  const finishCheck = (self: Record<string, SelfRating>, results: ItemResult[]) => {
-    st.setConventions(probeOutcome(self, results));
+  const finishCheck = (self: Record<string, SelfRating>, chosen: string[], results: ItemResult[]) => {
+    st.setConventions(probeOutcome(self, results, chosen));
     st.finishConvCheck();
-    go({ name: 'conv-results' });
+    go({ name: chosen.length ? 'conv-results' : 'home' });
   };
   return (
     <ConventionCheck
@@ -79,11 +79,11 @@ function CheckFlow({ go }: { go: (s: Screen) => void }) {
         st.finishConvCheck();
         go({ name: 'home' });
       }}
-      start={(self) => {
-        st.setSelfRatings(self);
+      start={(self, chosen) => {
+        st.setSelfRatings({ ...st.selfRatings, ...self });
         const items = probePlan(self);
-        if (!items.length) finishCheck(self, []);
-        else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, results) });
+        if (!items.length) finishCheck(self, chosen, []);
+        else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, chosen, results) });
       }}
     />
   );
@@ -142,12 +142,15 @@ function Home({ go }: { go: (s: Screen) => void }) {
           </button>
         </section>
       )}
-      {st.placed && !st.convCheckDone && (
+      {!st.convCheckDone && (
         <section className="card hero">
           <h2>Your conventions</h2>
-          <p>Tell me which extra conventions you play (new minor forcing, Michaels, Lebensohl and more). I’ll check them quickly and teach any that are new.</p>
+          <p>
+            Pick the extra conventions you and your partner play (new minor forcing, Michaels, Lebensohl and more). I’ll check how well you
+            know them and teach any that are new.
+          </p>
           <button className="primary" onClick={() => go({ name: 'conv-check' })}>
-            Check my conventions
+            Choose and check my conventions
           </button>
         </section>
       )}

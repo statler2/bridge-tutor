@@ -18,35 +18,90 @@ function Topbar({ title, back }: { title: string; back: () => void }) {
   );
 }
 
-/** Step 1: the user says up front which conventions they know. */
+/**
+ * The convention check. Step 1: pick the conventions you (and your partner) play.
+ * Step 2: for those, say up front how well you know each (yes / some / no); then quick
+ * questions check the yes and some answers.
+ */
 export function ConventionCheck({
   back,
   start,
   skip,
 }: {
   back: () => void;
-  start: (self: Record<string, SelfRating>) => void;
+  start: (self: Record<string, SelfRating>, chosen: string[]) => void;
   skip: () => void;
 }) {
-  const saved = useStore((s) => s.selfRatings);
-  const [self, setSelf] = useState<Record<string, SelfRating>>(saved);
-  const answered = OPTIONAL_INFO.filter((c) => self[c.id]).length;
-  const questions = OPTIONAL_INFO.reduce((t, c) => t + (self[c.id] ? PROBE_SIZE[self[c.id]] : 0), 0);
+  const savedSelf = useStore((s) => s.selfRatings);
+  const status = useStore((s) => s.conventions);
+  const [step, setStep] = useState<'pick' | 'rate'>('pick');
+  const [chosen, setChosen] = useState<Set<string>>(
+    () => new Set(OPTIONAL_INFO.filter((c) => status[c.id] === 'on' || status[c.id] === 'learn').map((c) => c.id)),
+  );
+  const [self, setSelf] = useState<Record<string, SelfRating>>(savedSelf);
+  const picked = OPTIONAL_INFO.filter((c) => chosen.has(c.id));
+  const answered = picked.filter((c) => self[c.id]).length;
+  const questions = picked.reduce((t, c) => t + (self[c.id] ? PROBE_SIZE[self[c.id]] : 0), 0);
+  const toggle = (id: string, on: boolean) =>
+    setChosen((s) => {
+      const n = new Set(s);
+      if (on) n.add(id);
+      else n.delete(id);
+      return n;
+    });
+  const ratingsFor = () => Object.fromEntries(picked.map((c) => [c.id, self[c.id]])) as Record<string, SelfRating>;
+
+  if (step === 'pick')
+    return (
+      <div className="screen conv-check">
+        <Topbar title="Your conventions" back={back} />
+        <section className="card">
+          <p className="lead-in">
+            <b>Step 1 of 2.</b> Which of these extra conventions do you and your partner play, or want to play?
+          </p>
+          <p className="muted">Next you’ll tell me how well you know each one, and I’ll check with a couple of quick questions.</p>
+        </section>
+        <section className="card conv-list">
+          {OPTIONAL_INFO.map((c) => (
+            <div className="conv-row" key={c.id}>
+              <div className="conv-text">
+                <span className="conv-name">{c.name}</span>
+                <span className="muted">{c.blurb}</span>
+              </div>
+              <Switch label={c.name} on={chosen.has(c.id)} set={(v) => toggle(c.id, v)} />
+            </div>
+          ))}
+        </section>
+        {picked.length ? (
+          <button className="primary" onClick={() => setStep('rate')}>
+            Next · {picked.length} convention{picked.length > 1 ? 's' : ''}
+          </button>
+        ) : (
+          <button className="primary" onClick={() => start({}, [])}>
+            Play none of them (standard system only)
+          </button>
+        )}
+        <button className="link light" onClick={skip}>
+          Not now
+        </button>
+      </div>
+    );
+
   return (
     <div className="screen conv-check">
-      <Topbar title="Your conventions" back={back} />
+      <Topbar title="Your conventions" back={() => setStep('pick')} />
       <section className="card">
         <p className="lead-in">
-          Do you already play these? Tap <b>Yes</b> if you know it well, <b>Some</b> if you know roughly how it works, or <b>No</b> if it’s new
-          to you.
+          <b>Step 2 of 2.</b> How well do you know each one? Tap <b>Yes</b> if you know it well, <b>Some</b> if you know roughly how it works,
+          or <b>No</b> if it’s new to you.
         </p>
         <p className="muted">
-          I’ll check each Yes or Some with a couple of quick questions. If you get them right, the convention is switched on. If it’s
-          new to you, or the questions catch you out, it becomes a short lesson.
+          I’ll check each Yes or Some with a couple of quick questions. Get them right and it’s switched on straight away. Anything new to
+          you, or that the questions catch you out on, becomes a short lesson first.
         </p>
       </section>
       <section className="card conv-list">
-        {OPTIONAL_INFO.map((c) => (
+        {picked.map((c) => (
           <div className="conv-row" key={c.id}>
             <div className="conv-text">
               <span className="conv-name">{c.name}</span>
@@ -68,15 +123,12 @@ export function ConventionCheck({
           </div>
         ))}
       </section>
-      <button className="primary" disabled={answered < OPTIONAL_INFO.length} onClick={() => start(self)}>
-        {answered < OPTIONAL_INFO.length
-          ? `Answer all ${OPTIONAL_INFO.length} (${answered} done)`
+      <button className="primary" disabled={answered < picked.length} onClick={() => start(ratingsFor(), picked.map((c) => c.id))}>
+        {answered < picked.length
+          ? `Answer all ${picked.length} (${answered} done)`
           : questions
             ? `Start check · ${questions} question${questions > 1 ? 's' : ''}`
             : 'Continue to lessons'}
-      </button>
-      <button className="link light" onClick={skip}>
-        Skip for now (keep just the standard system)
       </button>
     </div>
   );
@@ -168,6 +220,10 @@ export function ConventionCard({ back, openLesson, rerun }: { back: () => void; 
   return (
     <div className="screen conv-card">
       <Topbar title="Convention card" back={back} />
+      <p className="card-note">
+        Switch on the conventions you and your partner play. Your robot partner plays them, and their problems appear in your sessions. Each
+        has a short lesson if you want a refresher.
+      </p>
       <section className="card conv-list">
         <h3 className="sec">Extra conventions</h3>
         {OPTIONAL_INFO.map((c) => {
