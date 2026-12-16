@@ -8,6 +8,7 @@ import { noteFor } from '../content/notes';
 import { CONVENTION_BY_ID } from '../content/conventions';
 import type { Rule } from '../engine/system/types';
 import { CallText, Rich } from './components/Cards';
+import { LEVELS, START_RATING } from '../adaptive/rating';
 
 /** Hand facts in plain words: points, suit lengths and shape. */
 function handFacts(hand: Hand): string {
@@ -114,6 +115,41 @@ export function ReadMore({ skill }: { skill: string }) {
           <Rich text={note.example.text} />
         </p>
       )}
+    </details>
+  );
+}
+
+/** What the rating number and level names mean, with the player's band marked. */
+export function RatingInfo({ rating }: { rating: number | null }) {
+  const at = rating === null ? -1 : LEVELS.findLastIndex((l) => rating >= l.min);
+  return (
+    <details className="why rating-info">
+      <summary>What does my rating mean?</summary>
+      <p>
+        It works like a chess rating. Every problem has a rating too, for how hard it is. Get one right and your number goes up; miss
+        one and it goes down. Beating a hard problem gains more than an easy one, and missing an easy one costs more.
+      </p>
+      <p>
+        Everyone starts at {START_RATING}. A problem rated the same as you is about a coin flip; one rated 200 below you, you'd get
+        right about 3 times in 4. Sessions pick problems around that level, so expect to miss about one in four.
+      </p>
+      <ul className="levels">
+        {LEVELS.map((l, i) => (
+          <li key={l.name} className={i === at ? 'you' : ''}>
+            <span className="lv-range">{i === 0 ? `< ${LEVELS[1].min}` : i === LEVELS.length - 1 ? `${l.min}+` : `${l.min}–${LEVELS[i + 1].min - 1}`}</span>
+            <span>
+              <strong>{l.name}</strong>
+              {i === at && ' (you)'}
+              <br />
+              {l.blurb}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="muted small">
+        Your overall number is an average of your skill ratings (see the Skill map), weighted towards the ones you've practised most.
+        It's this app's own scale, not an official bridge ranking.
+      </p>
     </details>
   );
 }
