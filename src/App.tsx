@@ -67,10 +67,10 @@ export default function App() {
 /** The yes / some / no form, then probe questions for the ones the user knows. */
 function CheckFlow({ go }: { go: (s: Screen) => void }) {
   const st = useStore();
-  const finishCheck = (self: Record<string, SelfRating>, results: ItemResult[]) => {
-    st.setConventions(probeOutcome(self, results));
+  const finishCheck = (self: Record<string, SelfRating>, chosen: string[], results: ItemResult[]) => {
+    st.setConventions(probeOutcome(self, results, chosen));
     st.finishConvCheck();
-    go({ name: 'conv-results' });
+    go({ name: chosen.length ? 'conv-results' : 'home' });
   };
   return (
     <ConventionCheck
@@ -79,15 +79,11 @@ function CheckFlow({ go }: { go: (s: Screen) => void }) {
         st.finishConvCheck();
         go({ name: 'home' });
       }}
-      choose={() => {
-        st.finishConvCheck();
-        go({ name: 'conv-card', from: 'home' });
-      }}
-      start={(self) => {
-        st.setSelfRatings(self);
+      start={(self, chosen) => {
+        st.setSelfRatings({ ...st.selfRatings, ...self });
         const items = probePlan(self);
-        if (!items.length) finishCheck(self, []);
-        else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, results) });
+        if (!items.length) finishCheck(self, chosen, []);
+        else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, chosen, results) });
       }}
     />
   );
@@ -150,20 +146,11 @@ function Home({ go }: { go: (s: Screen) => void }) {
         <section className="card hero">
           <h2>Your conventions</h2>
           <p>
-            Tell me which extra conventions you play (new minor forcing, Michaels, Lebensohl and more). I’ll check them quickly and teach any that
-            are new. Or simply pick the ones you and your partner play.
+            Pick the extra conventions you and your partner play (new minor forcing, Michaels, Lebensohl and more). I’ll check how well you
+            know them and teach any that are new.
           </p>
           <button className="primary" onClick={() => go({ name: 'conv-check' })}>
-            Check my conventions
-          </button>
-          <button
-            className="secondary"
-            onClick={() => {
-              st.finishConvCheck();
-              go({ name: 'conv-card', from: 'home' });
-            }}
-          >
-            Choose them myself
+            Choose and check my conventions
           </button>
         </section>
       )}

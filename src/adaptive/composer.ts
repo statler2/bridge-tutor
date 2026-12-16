@@ -231,13 +231,21 @@ export function probePlan(self: Record<string, SelfRating>): Planned[] {
   return plan;
 }
 
-/** Statuses after the check: all probe questions right → on; otherwise → lesson. */
+/**
+ * Statuses after the check: conventions not chosen are off; chosen ones whose probe
+ * questions were all right are on; the rest (new to you, or a slip) become lessons.
+ */
 export function probeOutcome(
   self: Record<string, SelfRating>,
   results: { skill: string; correct: boolean }[],
+  chosen: readonly string[] = OPTIONAL_INFO.map((c) => c.id),
 ): Record<string, ConvStatus> {
   const out: Record<string, ConvStatus> = {};
   for (const c of OPTIONAL_INFO) {
+    if (!chosen.includes(c.id)) {
+      out[c.id] = 'off';
+      continue;
+    }
     const r = self[c.id] ?? 'no';
     const mine = results.filter((x) => x.skill === c.skill);
     out[c.id] = r !== 'no' && mine.length > 0 && mine.every((x) => x.correct) ? 'on' : 'learn';
