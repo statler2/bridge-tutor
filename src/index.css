@@ -502,6 +502,11 @@ button.link {
   font-size: 15px;
   align-self: flex-start;
 }
+.link-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+}
 .small {
   font-size: 13px;
 }
