@@ -23,10 +23,13 @@ export function ConventionCheck({
   back,
   start,
   skip,
+  choose,
 }: {
   back: () => void;
   start: (self: Record<string, SelfRating>) => void;
   skip: () => void;
+  /** go straight to the convention card and pick conventions without the check */
+  choose: () => void;
 }) {
   const saved = useStore((s) => s.selfRatings);
   const [self, setSelf] = useState<Record<string, SelfRating>>(saved);
@@ -74,6 +77,9 @@ export function ConventionCheck({
           : questions
             ? `Start check · ${questions} question${questions > 1 ? 's' : ''}`
             : 'Continue to lessons'}
+      </button>
+      <button className="link light" onClick={choose}>
+        Skip the check and choose conventions myself
       </button>
       <button className="link light" onClick={skip}>
         Skip for now (keep just the standard system)
@@ -168,6 +174,10 @@ export function ConventionCard({ back, openLesson, rerun }: { back: () => void; 
   return (
     <div className="screen conv-card">
       <Topbar title="Convention card" back={back} />
+      <p className="card-note">
+        Switch on the conventions you and your partner play. Your robot partner plays them, and their problems appear in your sessions. Each
+        has a short lesson if you want a refresher.
+      </p>
       <section className="card conv-list">
         <h3 className="sec">Extra conventions</h3>
         {OPTIONAL_INFO.map((c) => {

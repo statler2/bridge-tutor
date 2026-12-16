@@ -993,3 +993,14 @@ ul.why-list li.book {
     color: #9fd3b4;
   }
 }
+
+button.secondary {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 16px;
+}
+.card-note {
+  color: #cfe3d8;
+  margin: 0;
+  line-height: 1.4;
+}

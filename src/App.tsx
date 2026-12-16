@@ -24,7 +24,7 @@ type Screen =
   | { name: 'settings' }
   | { name: 'conv-check' }
   | { name: 'conv-results' }
-  | { name: 'conv-card' }
+  | { name: 'conv-card'; from?: 'home' | 'settings' }
   | { name: 'lesson'; id: string; from: 'home' | 'card' | 'results' };
 
 /** `#item=<id>` opens a one-problem session (handy for sharing and testing a problem). */
@@ -57,7 +57,7 @@ export default function App() {
       {screen.name === 'conv-check' && <CheckFlow go={setScreen} />}
       {screen.name === 'conv-results' && <ConventionResults openLesson={openLesson('results')} done={home} />}
       {screen.name === 'conv-card' && (
-        <ConventionCard back={() => setScreen({ name: 'settings' })} openLesson={openLesson('card')} rerun={() => setScreen({ name: 'conv-check' })} />
+        <ConventionCard back={() => setScreen(screen.from === 'home' ? { name: 'home' } : { name: 'settings' })} openLesson={openLesson('card')} rerun={() => setScreen({ name: 'conv-check' })} />
       )}
       {screen.name === 'lesson' && <Lesson id={screen.id} from={screen.from} go={setScreen} />}
     </div>
@@ -78,6 +78,10 @@ function CheckFlow({ go }: { go: (s: Screen) => void }) {
       skip={() => {
         st.finishConvCheck();
         go({ name: 'home' });
+      }}
+      choose={() => {
+        st.finishConvCheck();
+        go({ name: 'conv-card', from: 'home' });
       }}
       start={(self) => {
         st.setSelfRatings(self);
@@ -142,12 +146,24 @@ function Home({ go }: { go: (s: Screen) => void }) {
           </button>
         </section>
       )}
-      {st.placed && !st.convCheckDone && (
+      {!st.convCheckDone && (
         <section className="card hero">
           <h2>Your conventions</h2>
-          <p>Tell me which extra conventions you play (new minor forcing, Michaels, Lebensohl and more). I’ll check them quickly and teach any that are new.</p>
+          <p>
+            Tell me which extra conventions you play (new minor forcing, Michaels, Lebensohl and more). I’ll check them quickly and teach any that
+            are new. Or simply pick the ones you and your partner play.
+          </p>
           <button className="primary" onClick={() => go({ name: 'conv-check' })}>
             Check my conventions
+          </button>
+          <button
+            className="secondary"
+            onClick={() => {
+              st.finishConvCheck();
+              go({ name: 'conv-card', from: 'home' });
+            }}
+          >
+            Choose them myself
           </button>
         </section>
       )}
