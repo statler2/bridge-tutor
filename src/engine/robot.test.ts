@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { type Seat, hcp, parseDeal, suitLength } from './cards';
+import { type Seat, hcp, parseDeal, parseHand, suitLength } from './cards';
 import { callKey, contractLabel, finalContract, isComplete, parseCalls } from './auction';
 import { randomDeal, seededRng } from './dealer';
-import { runAuction } from './robot';
+import { decide, picture, runAuction } from './robot';
 
 describe('robot auctions', () => {
   it('bids 300 random deals to completion, legally', () => {
@@ -43,5 +43,23 @@ describe('robot auctions', () => {
     const { auction } = runAuction(deal, { dealer: 'N', calls: parseCalls('1S P 2N P 3N P 4N P') });
     expect(callKey(auction.calls[8])).toBe('5D'); // ♠A ♥A ♠K = 3 key cards
     console.log(auction.calls.map(callKey).join(' '));
+  });
+});
+
+describe('limited ranges (opener’s 1NT rebid shows 12–14)', () => {
+  const after = (calls: string, hand: string) => {
+    const d = decide({ dealer: 'N', calls: parseCalls(calls) }, parseHand(hand));
+    return callKey(d.call);
+  };
+  it('reads the 1NT rebid from hands that opened, not from every hand', () => {
+    const p = picture({ dealer: 'N', calls: parseCalls('1D P 1H P 1NT P') }, 'N');
+    expect(p.hcp[0]).toBeGreaterThanOrEqual(12);
+    expect(p.hcp[1]).toBeLessThanOrEqual(14);
+  });
+  it('passes with 10, invites with 11–12, bids game with 13', () => {
+    expect(after('1D P 1H P 1NT P', 'T53.T932.A3.AQ76')).toBe('P'); // 10: 22–24 combined
+    expect(after('1C P 1S P 1NT P', 'AQ53.T93.K32.Q76')).toBe('2N'); // 11
+    expect(after('1C P 1S P 1NT P', 'AQ53.T93.K32.QJ6')).toBe('2N'); // 12
+    expect(after('1D P 1H P 1NT P', 'T53.K932.A3.AQ76')).toBe('3N'); // 13
   });
 });
