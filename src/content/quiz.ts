@@ -378,10 +378,10 @@ export const QUIZ: QuizItem[] = [
     skill: 'notrump-openings',
     difficulty: 1000,
     question: 'With ♠AQ984 ♥K7 ♦KJ3 ♣Q84 (16 HCP, 5-2-3-3), what do most 2/1 players open?',
-    options: ['1♠', '1NT', '2♠', 'Either 1♠ or 1NT — 1NT is now mainstream'],
-    answer: 3,
+    options: ['1♠', '1NT', '2♠', '2NT'],
+    answer: 1,
     explain:
-      'Modern 2/1 practice routinely opens 1NT with a 5-card major in a 5-3-3-2 15–17 hand; it solves rebid problems after 1♠ – 1NT. That is why responder uses transfers and Stayman to find 5-3 fits.',
+      'Modern 2/1 practice opens 1NT with a 5-card major in a balanced (5-3-3-2 or 5-2-3-3) 15–17 hand; it describes your strength and shape in one bid and avoids the rebid problem after 1♠ – 1NT. Responder uses transfers and Stayman to find a 5-3 major fit. 1♠ is not wrong, but 1NT is the book answer here. 2♠ would be a weak two, and 2NT shows 20–21.',
   },
   ...CONVENTION_QUIZ,
 ];
