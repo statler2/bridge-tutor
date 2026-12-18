@@ -57,6 +57,11 @@ export interface Rule {
   call: (h: Hand, ctx: RuleCtx) => Call;
   /** Human-readable meaning, may use {M} etc. */
   meaning: string;
+  /**
+   * The catch for this bid, shown in "Read more" when a general principle could mislead
+   * (e.g. "fast arrival shows a minimum", but 3NT after a 2/1 shows 18–19). May use {M} etc.
+   */
+  nuance?: string;
   forcing?: Forcing;
   /** Higher wins when several rules match. */
   priority: number;
