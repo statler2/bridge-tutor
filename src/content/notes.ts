@@ -48,9 +48,9 @@ const NOTES: Record<string, Note> = {
     title: 'Strong 2♣',
     points: [
       '2♣ = 22+ HCP, or a hand that can make game on its own. It is the only strong opening.',
+      'It forces to game, with one exception: after 2♣ – 2♦ – 2NT (22–24 balanced), responder may pass with nothing.',
       'Responder bids 2♦ (waiting, artificial) with most hands.',
       'A positive response (2♥, 2♠, 3♣, 3♦) shows 8+ HCP and a good five-card suit, and forces to game.',
-      'Opener’s 2NT rebid after 2♦ shows 22–24 balanced; responder may pass with nothing.',
     ],
   },
   'responses-1m': {
@@ -77,7 +77,8 @@ const NOTES: Record<string, Note> = {
     points: [
       'Simple raise (2♥/2♠): 3+ support and 6–9 points.',
       'Limit raise (3♥/3♠): 4+ support and 10–12 points.',
-      'Game raise (4♥/4♠) straight away is preemptive: 5+ support, weak, distributional.',
+      'Game raise (4♥/4♠) straight away is preemptive: 5+ support, weak, distributional. A jump to game by responder is weak; strong hands go slowly.',
+      'Opener is different: after a one-level response, opener’s jump to game shows 19+, because nothing is forced yet.',
       'With 4+ support and 13+, use Jacoby 2NT, or a splinter with a singleton or void.',
     ],
   },
@@ -85,7 +86,7 @@ const NOTES: Record<string, Note> = {
     title: 'Forcing 1NT',
     points: [
       'Over 1♥/1♠, 1NT shows 6–12 HCP and no raise or 2/1 response. Opener must bid again.',
-      'Opener rebids a new suit (often a three-card minor), repeats a six-card major, or bids 2NT with 18–19.',
+      'Opener rebids a new suit (often a three-card minor), repeats a six-card major, or bids 2NT with 18–19. (After a 2/1, opener’s 2NT would show a minimum instead.)',
       'With 10–12 and three-card support, responder bids 1NT and then jumps in opener’s major (a three-card limit raise).',
     ],
   },
@@ -101,9 +102,10 @@ const NOTES: Record<string, Note> = {
     title: 'Rebids after a 2/1',
     points: [
       'The auction is already game forcing, so opener need not jump to show extras.',
-      'Fast arrival: jumping to game shows a minimum; slow bids leave room for slam.',
-      'Rebidding the major is the default with nothing better to say.',
-      'A raise of responder’s suit shows support and keeps slam possible.',
+      'Fast arrival: once a trump suit is agreed, jumping straight to game shows a minimum; slower bids leave room for slam.',
+      'Except with balanced hands: with no suit agreed, the notrump level shows your points instead. 2NT = 12–14 (the minimum) and 3NT = 18–19. Partnerships vary on this; this app plays 3NT as 18–19.',
+      'Rebidding the major is the default with nothing better to say. After a 2/1 it can be just five cards and says nothing about strength.',
+      'A raise of responder’s suit shows support and keeps slam possible. It does not promise extras.',
     ],
   },
   'jacoby-2nt': {
@@ -111,6 +113,7 @@ const NOTES: Record<string, Note> = {
     points: [
       '1♥/1♠ – 2NT = 4+ card support and 13+ points, game forcing.',
       'Opener shows a singleton or void at the three level, a good five-card side suit at the four level, 3 of the major with extras, 3NT with a balanced medium hand, or 4 of the major with a minimum.',
+      'Here the bids run backwards from what you might expect: the cheapest (3 of the major) is the strongest, and jumping to 4 of the major is the weakest (fast arrival).',
     ],
   },
   splinters: {
