@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOGUE_OK, OPTIONAL_INFO, PROBE_SIZE, activeList, systemSubtitle } from './conventions';
+import { CATALOGUE_OK, OPTIONAL_INFO, PROBE_SIZE, activeList, systemPatch, systemSubtitle } from './conventions';
 import { QUIZ } from './quiz';
 import { SKILL_BY_ID } from './skills';
 import { liveSkills, placementEstimate, probeOutcome, probePlan } from '../adaptive/composer';
@@ -88,8 +88,22 @@ describe('adaptive placement', () => {
 describe('home subtitle', () => {
   it('shows the base system plus the extras the user chose', () => {
     expect(systemSubtitle({})).toBe('2/1 Game Force');
+    expect(systemSubtitle({ ...systemPatch('sayc'), nmf: 'on' })).toBe('Standard American (SAYC) · New minor forcing');
     expect(systemSubtitle({ nmf: 'on', michaels: 'learn', lebensohl: 'off' })).toBe(
       ['2/1 Game Force', 'New minor forcing', ...OPTIONAL_INFO.filter((c) => c.id === 'michaels').map((c) => c.name)].join(' · '),
     );
+  });
+});
+
+describe('base system', () => {
+  it('SAYC swaps the 2/1 rules for SAYC ones and drops the forcing 1NT', () => {
+    const sayc = activeList(systemPatch('sayc'));
+    expect(sayc).toContain('sayc');
+    expect(sayc).not.toContain('two-over-one');
+    expect(sayc).not.toContain('forcing-1nt');
+    const std = activeList({});
+    expect(std).toContain('two-over-one');
+    expect(std).toContain('forcing-1nt');
+    expect(std).not.toContain('sayc');
   });
 });

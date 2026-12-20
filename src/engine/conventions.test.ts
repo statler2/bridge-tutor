@@ -6,6 +6,8 @@ import { ALL_RULES, BASELINE_CONVENTIONS, OPTIONAL_CONVENTIONS } from './system'
 import { SKILL_BY_ID } from '../content/skills';
 
 const ALL_ON = new Set([...BASELINE_CONVENTIONS, ...OPTIONAL_CONVENTIONS]);
+/** Tags that exist but are off by default ('sayc' is the base system's alternative to 2/1). */
+const KNOWN = new Set([...ALL_ON, 'sayc']);
 const BASE = new Set(BASELINE_CONVENTIONS);
 const auc = (s: string, dealer: Auction['dealer']): Auction => ({ dealer, calls: s ? parseCalls(s) : [] });
 const call = (h: string, calls: string, dealer: Auction['dealer'], on = true) =>
@@ -14,7 +16,7 @@ const call = (h: string, calls: string, dealer: Auction['dealer'], on = true) =>
 describe('optional conventions', () => {
   it('every rule tag is a known convention and every skill exists', () => {
     for (const r of ALL_RULES) {
-      if (r.convention !== 'core') expect(ALL_ON.has(r.convention), r.id).toBe(true);
+      if (r.convention !== 'core') expect(KNOWN.has(r.convention), r.id).toBe(true);
       if (r.off) expect(OPTIONAL_CONVENTIONS, r.id).toContain(r.off);
       expect(SKILL_BY_ID[r.skill], r.id).toBeTruthy();
     }
@@ -22,7 +24,7 @@ describe('optional conventions', () => {
 
   it('optional conventions are off by default and baseline rules are on', () => {
     for (const r of ALL_RULES) {
-      if (OPTIONAL_CONVENTIONS.includes(r.convention)) expect(isEnabled(r), r.id).toBe(false);
+      if (OPTIONAL_CONVENTIONS.includes(r.convention) || r.convention === 'sayc') expect(isEnabled(r), r.id).toBe(false);
       else if (!r.off) expect(isEnabled(r), r.id).toBe(true);
     }
   });
@@ -82,4 +84,24 @@ describe('robots with every convention on', () => {
     console.log([...used.entries()].map(([c, a]) => `${c}: ${a}`).join('\n'));
     expect(used.size).toBeGreaterThanOrEqual(4);
   }, 120000);
+});
+
+describe('base system: SAYC', () => {
+  const SAYC = new Set([...BASELINE_CONVENTIONS.filter((c) => c !== 'two-over-one' && c !== 'forcing-1nt'), 'sayc']);
+  const sayc = (h: string, calls: string, dealer: Auction['dealer'] = 'N') =>
+    callKey(chooseCall(auc(calls, dealer), parseHand(h), { conventions: SAYC }).call);
+  it('responds 2♣ with 11 and clubs (2/1 would need 13)', () => {
+    expect(sayc('K72.Q4.J83.AQ952', '1S P')).toBe('2C');
+    expect(call('K72.Q4.J83.AQ952', '1S P', 'N', false)).toBe('1N');
+  });
+  it('1NT is 6–10 and opener passes it with a balanced minimum', () => {
+    expect(sayc('K7.Q42.J832.Q952', '1S P')).toBe('1N');
+    expect(sayc('AQ985.K72.K74.J4', '1S P 1N P', 'S')).toBe('P');
+  });
+  it('11–12 with four-card support is a limit raise, not a new suit', () => {
+    expect(sayc('K72.QJ74.83.AQ95', '1H P')).toBe('3H');
+  });
+  it('opener jump-raises with 16–18 and support', () => {
+    expect(sayc('AKJ85.K7.4.KQ74', '1S P 2C P', 'S')).toBe('4C');
+  });
 });

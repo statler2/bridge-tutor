@@ -26,7 +26,7 @@ function splinterCall(major: Suit, short: Suit): Call {
 }
 
 /** 2/1 suit choice for a game-forcing hand without a fit. */
-function twoOverOneSuit(h: Hand, major: Suit): Suit | null {
+export function twoOverOneSuit(h: Hand, major: Suit): Suit | null {
   const elig: Suit[] = [];
   if (suitLength(h, 'C') >= 4) elig.push('C');
   if (suitLength(h, 'D') >= 4) elig.push('D');
@@ -124,7 +124,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'r1M-2over1',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one',
     after: R_MAJOR,
     hand: (h, c) => hcp(h) >= 13 && twoOverOneSuit(h, c.b.M) !== null,
@@ -266,7 +266,7 @@ export const RESPONSES: Rule[] = [
   // ---------- Opener's rebid after a 2/1 response ----------
   {
     id: 'o21-raise',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -278,7 +278,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'o21-rebid-major',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -290,7 +290,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'o21-new-suit',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -302,7 +302,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'o21-2NT',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -314,7 +314,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'o21-3NT',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -326,7 +326,7 @@ export const RESPONSES: Rule[] = [
   },
   {
     id: 'o21-rebid-major-5',
-    convention: 'core',
+    convention: 'two-over-one',
     skill: 'two-over-one-rebids',
     after: ['W:1M P 2Y P'],
     when: notJumpShift,
@@ -402,7 +402,7 @@ for (const r of RESPONSES) {
   r.hand = (h, c) => c.b.Y !== 'S' && inner(h, c);
 }
 
-function newSuitAfter21(h: Hand, major: Suit, twoSuit: Suit): Call | null {
+export function newSuitAfter21(h: Hand, major: Suit, twoSuit: Suit): Call | null {
   // a 4+ card suit that can be shown at the 2 level below the major, or at the 3 level
   const order: Suit[] = ['H', 'D', 'C'];
   for (const s of order) {

@@ -15,6 +15,56 @@ export interface QuizItem {
 }
 
 export const QUIZ: QuizItem[] = [
+  // ---------- SAYC (base system Standard American) ----------
+  {
+    id: 'q-sayc-2level',
+    skill: 'sayc-two-level',
+    difficulty: 900,
+    auction: '1♠ – 2♣',
+    question: 'In SAYC, what does 2♣ promise?',
+    options: ['11+ HCP, forcing one round', '13+ HCP, forcing to game', '6–9 HCP, at least 3 clubs', 'Artificial, asks for a major'],
+    answer: 0,
+    explain:
+      'In Standard American a new suit at the two level shows 11+ HCP and four or more cards. Opener must bid again and responder promises one more bid, but the auction can still stop below game. (In 2/1 Game Force the same bid would be 13+ and game forcing.)',
+  },
+  {
+    id: 'q-sayc-1nt',
+    skill: 'sayc-two-level',
+    difficulty: 1000,
+    auction: '1♥ – 1NT',
+    question: 'In SAYC, what does responder’s 1NT show?',
+    options: ['6–10 HCP, not forcing', '6–12 HCP, forcing one round', '11–12 HCP, balanced', '13–15 HCP, balanced'],
+    answer: 0,
+    explain:
+      'In SAYC, 1NT over a major is natural: 6–10 and not forcing. Opener passes with a balanced minimum. Hands with 11–12 and no fit bid a new suit at the two level instead.',
+  },
+  {
+    id: 'q-sayc-rebid',
+    skill: 'sayc-rebids',
+    difficulty: 1100,
+    auction: '1♠ – 2♦ – 2♠',
+    question: 'In SAYC, what does opener’s 2♠ show, and can responder pass?',
+    options: [
+      'A minimum with 6+ spades; responder must bid again',
+      'A minimum with 6+ spades; responder may pass',
+      'Extra values with 6+ spades',
+      'Nothing about strength: the auction is game forcing',
+    ],
+    answer: 0,
+    explain:
+      'Rebidding the major at the lowest level shows a minimum (12–15) with six or more. Because responder’s two-level bid promised another bid, responder bids again: 3♠ with support and 11–12, 2NT, 3NT, or game.',
+  },
+  {
+    id: 'q-sayc-1nt-pass',
+    skill: 'sayc-rebids',
+    difficulty: 1050,
+    auction: '1♥ – 1NT',
+    question: 'You opened 1♥ with ♠K74 ♥AQ865 ♦K72 ♣J4 (13 HCP). What now in SAYC?',
+    options: ['Pass', '2♣', '2♥', '2NT'],
+    answer: 0,
+    explain:
+      'SAYC’s 1NT is not forcing (6–10). With a balanced minimum there is no game, so pass. Unlike 2/1 with a forcing 1NT, you do not invent a three-card minor.',
+  },
   // ---------- 2/1 fundamentals ----------
   {
     id: 'q-21-gf',

@@ -255,14 +255,25 @@ export const PROBE_SIZE: Record<SelfRating, number> = { yes: 2, some: 3, no: 0 }
 
 /** Active convention ids from the user's statuses (baseline defaults to on, optional to off). */
 export function activeList(status: Record<string, ConvStatus>): string[] {
+  const sayc = baseSystem(status) === 'sayc';
   return [
-    ...BASELINE_CONVENTIONS.filter((c) => status[c] !== 'off'),
+    // SAYC's 1NT response to a major is natural and not forcing
+    ...BASELINE_CONVENTIONS.filter((c) => status[c] !== 'off' && !(sayc && c === 'forcing-1nt')),
+    ...(sayc ? ['sayc'] : []),
     ...OPTIONAL_CONVENTIONS.filter((c) => status[c] === 'on'),
   ];
 }
 
-/** Home-screen subtitle: the base system plus the extra conventions the user chose (on, or still learning). */
+/** The base bidding system. Stored as the 'two-over-one' status: off means SAYC. */
+export type BaseSystem = '2/1' | 'sayc';
+export const SYSTEM_NAME: Record<BaseSystem, string> = { '2/1': '2/1 Game Force', sayc: 'Standard American (SAYC)' };
+export const SYSTEM_SHORT: Record<BaseSystem, string> = { '2/1': '2/1', sayc: 'SAYC' };
+export const baseSystem = (status: Record<string, ConvStatus>): BaseSystem => (status['two-over-one'] === 'off' ? 'sayc' : '2/1');
+/** Status patch that switches the base system. */
+export const systemPatch = (sys: BaseSystem): Record<string, ConvStatus> => ({ 'two-over-one': sys === 'sayc' ? 'off' : 'on' });
+
+/** Home-screen subtitle: the base system (2/1 or SAYC) plus the extra conventions the user chose (on, or still learning). */
 export function systemSubtitle(status: Record<string, ConvStatus>): string {
   const chosen = OPTIONAL_INFO.filter((c) => status[c.id] === 'on' || status[c.id] === 'learn').map((c) => c.name);
-  return ['2/1 Game Force', ...chosen].join(' · ');
+  return [SYSTEM_NAME[baseSystem(status)], ...chosen].join(' · ');
 }

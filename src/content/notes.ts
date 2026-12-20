@@ -106,6 +106,26 @@ const NOTES: Record<string, Note> = {
       'A raise of responder’s suit shows support and keeps slam possible.',
     ],
   },
+  'sayc-two-level': {
+    title: 'Responding to 1♥/1♠ in SAYC',
+    points: [
+      'A new suit at the two level (not a jump) shows 11+ HCP and four or more cards; 2♥ over 1♠ shows five. It is forcing for one round, not to game.',
+      'Exception: with 11–12 and four-card support, make a limit raise (3 of the major) instead.',
+      '1NT shows 6–10 and is not forcing: opener may pass with a balanced minimum.',
+      'Game-forcing hands still start with a two-level suit or Jacoby 2NT, then make sure the auction reaches game.',
+    ],
+    example: { auction: '1♠ – 2♣', text: '11+ with four or more clubs. Opener must bid again; responder promises one more bid.' },
+  },
+  'sayc-rebids': {
+    title: 'Opener’s rebids in SAYC',
+    points: [
+      'After a two-level response, show your strength: minimum (12–15) rebids at the lowest level; medium (16–18) jumps or reverses; 18–19 balanced bids 3NT.',
+      'A minimum rebid is still forcing, because responder promised to bid again. A simple raise of responder’s suit shows a minimum and responder may pass.',
+      'After 1NT (6–10, not forcing): pass with a balanced minimum, rebid a six-card major, show a four-card second suit, or bid 2NT with 18–19.',
+      'Unlike 2/1, a three-card minor is not shown after 1NT: with 5-3-3-2 and a minimum, just pass.',
+    ],
+    example: { auction: '1♥ – 2♦ – 2NT', text: 'A balanced minimum (12–14) with the unbid suits stopped. Responder promised another bid: 3NT with 13+, or 3♥ with three-card support and 11–12.' },
+  },
   'jacoby-2nt': {
     title: 'Jacoby 2NT',
     points: [
