@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CATALOGUE_OK, OPTIONAL_INFO, PROBE_SIZE, activeList } from './conventions';
+import { CATALOGUE_OK, OPTIONAL_INFO, PROBE_SIZE, activeList, systemSubtitle } from './conventions';
 import { QUIZ } from './quiz';
 import { SKILL_BY_ID } from './skills';
 import { liveSkills, placementEstimate, probeOutcome, probePlan } from '../adaptive/composer';
@@ -82,5 +82,14 @@ describe('adaptive placement', () => {
     e.record(false);
     expect(e.difficulty).toBeLessThan(up);
     expect(up - e.difficulty).toBeLessThan(up - 1100);
+  });
+});
+
+describe('home subtitle', () => {
+  it('shows the base system plus the extras the user chose', () => {
+    expect(systemSubtitle({})).toBe('2/1 Game Force');
+    expect(systemSubtitle({ nmf: 'on', michaels: 'learn', lebensohl: 'off' })).toBe(
+      ['2/1 Game Force', 'New minor forcing', ...OPTIONAL_INFO.filter((c) => c.id === 'michaels').map((c) => c.name)].join(' · '),
+    );
   });
 });

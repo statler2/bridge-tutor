@@ -12,7 +12,7 @@ import { addProfile, deleteProfile, renameProfile, switchProfile, useProfiles } 
 import { lastLevelCheck, levelCheckDue, refresherDue } from './adaptive/reminders';
 import { ItemView } from './ui/ItemView';
 import { ConventionCard, ConventionCheck, ConventionResults, LessonView } from './ui/ConventionViews';
-import { CONVENTION_BY_ID, OPTIONAL_INFO, type SelfRating } from './content/conventions';
+import { CONVENTION_BY_ID, OPTIONAL_INFO, type SelfRating, systemSubtitle } from './content/conventions';
 
 export interface ItemResult {
   id: string;
@@ -214,7 +214,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
     <div className="screen home">
       <header>
         <h1>Bridge Tutor</h1>
-        <p className="sub">2/1 Game Force · Standard American</p>
+        <p className="sub">{systemSubtitle(st.conventions)}</p>
         {player && (
           <button className="link light player" onClick={() => go({ name: 'settings' })}>
             Playing as {player} · switch

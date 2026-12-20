@@ -260,3 +260,9 @@ export function activeList(status: Record<string, ConvStatus>): string[] {
     ...OPTIONAL_CONVENTIONS.filter((c) => status[c] === 'on'),
   ];
 }
+
+/** Home-screen subtitle: the base system plus the extra conventions the user chose (on, or still learning). */
+export function systemSubtitle(status: Record<string, ConvStatus>): string {
+  const chosen = OPTIONAL_INFO.filter((c) => status[c.id] === 'on' || status[c.id] === 'learn').map((c) => c.name);
+  return ['2/1 Game Force', ...chosen].join(' · ');
+}
