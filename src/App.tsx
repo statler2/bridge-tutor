@@ -100,7 +100,7 @@ function CheckFlow({ go }: { go: (s: Screen) => void }) {
       }}
       start={(self, chosen) => {
         st.setSelfRatings({ ...st.selfRatings, ...self });
-        const items = probePlan(self);
+        const items = probePlan(self, st.seen);
         if (!items.length) finishCheck(self, chosen, []);
         else go({ name: 'session', placement: true, items, onComplete: (results) => finishCheck(self, chosen, results) });
       }}
