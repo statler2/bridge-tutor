@@ -1074,3 +1074,14 @@ ul.levels li.you {
   width: 100%;
   margin-top: 8px;
 }
+.call-log .turn-body {
+  flex: 1;
+  min-width: 0;
+}
+.call-log .learn {
+  display: block;
+  margin-top: 4px;
+}
+.call-log .why {
+  margin-top: 6px;
+}

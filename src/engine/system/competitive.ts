@@ -1,5 +1,5 @@
 // Competitive bidding: overcalls, takeout doubles, advancing, negative doubles, DONT.
-import { type Hand, type Suit, SUITS, hasStopper, hcp, isBalanced, suitLength } from '../cards';
+import { type Hand, type Suit, SUITS, hasStopper, hcp, isBalanced, suitLength, supportPoints } from '../cards';
 import { DBL, PASS, bid } from '../auction';
 import type { Rule, RuleCtx } from './types';
 import { between, bidVar, fixed } from './helpers';
@@ -37,6 +37,29 @@ function advanceSuit(h: Hand, opened: Suit): Suit {
 }
 
 const ov = (c: RuleCtx) => c.b.x;
+/** Doubler's second turn: 1x – X – P – (simple suit bid) – any call by RHO. */
+const DOUBLER_REBID = ['T:1x X P 1Y *', 'T:1x X P 2Y *'];
+const advLevel = (c: RuleCtx) => Number(c.key?.split(':')[1]?.trim().split(/\s+/)[3]?.[0] ?? 1);
+/** Advancer's suit bid was the cheapest one (not a 9–11 jump). */
+const simpleAdvance = (c: RuleCtx) => advLevel(c) === cheapest(1, c.b.x, c.b.Y);
+const inRange = (n: number, lo: number, hi: number) => n >= lo && n <= hi;
+const gameLevel = (s: Suit) => (s === 'H' || s === 'S' ? 4 : 5);
+/** Advancer's jump in a major promises 4+ cards (they bid a 4-card major first), so 3 is a fit. */
+const jumpSupport = (s: Suit) => (s === 'H' || s === 'S' ? 3 : 4);
+/** Cheapest legal bid in a strain over the last bid (RHO's, if they competed, else advancer's). */
+function cheapestOver(c: RuleCtx, s: Suit | 'N') {
+  const toks = c.key?.split(':')[1]?.trim().split(/\s+/) ?? [];
+  const last = [...toks].reverse().find((t) => /^[1-7]/.test(t)) ?? '1C';
+  const lvl = Number(last[0]);
+  const over = last[1] as Suit | 'N';
+  if (s === 'N') return bid(over === 'N' ? lvl + 1 : lvl, 'N');
+  return bid(cheapest(lvl, over, s), s);
+}
+/** Strong doubler's own suit: a decent 5+ card suit other than theirs or partner's. */
+function doublerSuit(h: Hand, c: RuleCtx): Suit | null {
+  const elig = SUITS.filter((s) => s !== c.b.x && s !== c.b.Y && L(h, s) >= 5 && decentSuit(h, s));
+  return elig.length ? elig.reduce((a, b) => (L(h, b) > L(h, a) ? b : a)) : null;
+}
 /** Partner's overcall was a simple one, not a weak jump (e.g. 1♣ – 2♦ is a jump). */
 const simpleOvercall = (c: RuleCtx) => {
   const overcall = c.key?.split(':')[1]?.trim().split(/\s+/)[1];
@@ -178,6 +201,112 @@ export const COMPETITIVE: Rule[] = [
     meaning: 'Cheapest bid in best unbid suit: 0–8 (you must bid even with nothing)',
     forcing: 'NF',
     priority: 60,
+  },
+
+  // ---------- Doubler's rebid after advancer's simple suit bid ----------
+  // Advancer was forced to bid and may hold nothing (0–8), so the doubler raises only with
+  // extras, counting shortness (support points). The same ranges apply when RHO competes:
+  // a minimum doubler passes and lets partner off the hook.
+  {
+    id: 'dbl-raise-game',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => L(h, c.b.Y) >= 4 && supportPoints(h, c.b.Y) >= 22,
+    call: (_h, c) => bid(gameLevel(c.b.Y), c.b.Y),
+    meaning:
+      'Raise to game in partner’s {Y}: 4+ support and 22+ points counting shortness — enough for game even if partner has nothing',
+    forcing: 'SO',
+    priority: 74,
+  },
+  {
+    id: 'dbl-raise-jump',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => L(h, c.b.Y) >= 4 && inRange(supportPoints(h, c.b.Y), 19, 21),
+    call: (_h, c) => bid(Math.min(advLevel(c) + 2, gameLevel(c.b.Y)), c.b.Y),
+    meaning:
+      'Jump raise in partner’s {Y}: 4+ support and 19–21 points counting shortness — invites game, which partner bids with about 5+ HCP',
+    forcing: 'INV',
+    priority: 73,
+  },
+  {
+    id: 'dbl-raise',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => L(h, c.b.Y) >= 4 && inRange(supportPoints(h, c.b.Y), 16, 18),
+    call: (_h, c) => bid(advLevel(c) + 1, c.b.Y),
+    meaning:
+      'Single raise of partner’s {Y}: 4+ support and 16–18 points counting shortness — shows extras, since partner may have nothing',
+    forcing: 'NF',
+    priority: 72,
+  },
+  {
+    id: 'dbl-pass-min',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => L(h, c.b.Y) >= 4 && supportPoints(h, c.b.Y) <= 15,
+    call: fixed(PASS),
+    meaning:
+      'Pass: a minimum double (under 16 points counting shortness) — partner was forced to bid and may have nothing, so don’t raise',
+    priority: 10,
+  },
+
+  {
+    id: 'dbl-own-suit',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => hcp(h) >= 18 && L(h, c.b.Y) < 4 && doublerSuit(h, c) !== null,
+    call: (h, c) => cheapestOver(c, doublerSuit(h, c)!),
+    meaning:
+      'Bid your own suit: 18+ HCP with a good 5+ card suit — the strong double; a plain overcall would have shown at most 17',
+    forcing: 'NF',
+    priority: 71,
+  },
+  {
+    id: 'dbl-NT',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: DOUBLER_REBID,
+    when: simpleAdvance,
+    hand: (h, c) => between(h, 18, 20) && isBalanced(h) && hasStopper(h, c.b.x) && L(h, c.b.Y) < 4,
+    call: (_h, c) => cheapestOver(c, 'N'),
+    meaning: 'Notrump: 18–20 balanced with a stopper in their suit — too strong for a 1NT overcall (15–18), so double first',
+    forcing: 'NF',
+    priority: 70,
+  },
+  {
+    id: 'dbl-accept-jump',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:1x X P 2Y P', 'T:1x X P 3Y P'],
+    when: (c) => !simpleAdvance(c),
+    hand: (h, c) => L(h, c.b.Y) >= jumpSupport(c.b.Y) && supportPoints(h, c.b.Y) >= 14,
+    call: (_h, c) => (c.b.Y === 'H' || c.b.Y === 'S' ? bid(4, c.b.Y) : bid(3, 'N')),
+    meaning:
+      'Accept the invitation: partner’s jump showed 9–11 and (in a major) 4+ cards, so with a fit and 14+ points counting shortness there is game',
+    forcing: 'SO',
+    priority: 72,
+  },
+  {
+    id: 'dbl-decline-jump',
+    convention: 'core',
+    skill: 'takeout-doubles',
+    after: ['T:1x X P 2Y P', 'T:1x X P 3Y P'],
+    when: (c) => !simpleAdvance(c),
+    hand: (h, c) => L(h, c.b.Y) >= jumpSupport(c.b.Y) && supportPoints(h, c.b.Y) <= 13,
+    call: fixed(PASS),
+    meaning: 'Decline the invitation: a minimum double (12–13) opposite partner’s 9–11 doesn’t make game',
+    priority: 10,
   },
 
   // ---------- Advancing partner's overcall ----------

@@ -296,7 +296,9 @@ function rkcb(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decision
       const mid = (M.hcp[0] + Math.min(M.hcp[1], M.hcp[0] + 6)) / 2;
       const acc = hcp(hand) > mid;
       const c = acc ? bid(6, 'N') : PASS;
-      if (isLegal(a, c)) return decision(c, acc ? 'Accept the quantitative invitation (top of range)' : 'Decline: bottom of range', 'rkcb', 'notrump-responses');
+      if (isLegal(a, c)) return decision(c, acc
+          ? 'Accept the quantitative invitation: partner asked you to bid on with the top of your range, and you have it'
+          : 'Decline: partner’s invitation needs the top of your range, and you are at the bottom', 'rkcb', 'notrump-responses');
       return null;
     }
     const kc = keyCards(hand, trump);
@@ -358,7 +360,7 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
   const ours = h.filter((c) => sameSide(c.seat, me));
   const ourBids = ours.filter((c) => c.call.type !== 'pass');
   const pass = (why: string) => decision(PASS, why, 'captain', 'auctions');
-  if (!ourBids.length) return pass('Nothing to add');
+  if (!ourBids.length) return pass('Nothing to add: no bid in the system fits this hand here, so pass and leave the auction to the others');
 
   const P = picture(a, pard, opts);
   const lb = lastBid(a);
@@ -412,7 +414,7 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
       why = `RKCB 1430: slam values (≈${Math.round(total)} combined) with a ${SUIT_SYMBOL[fit]} fit`;
     } else {
       target = fit ? bid(6, fit) : bid(6, 'N');
-      why = 'Slam values';
+      why = `Slam values: about ${Math.round(total)} points between you, and 33+ makes a small slam`;
     }
   } else if (gameValues || gf) {
     const pSetTrumpCheaply =
@@ -458,7 +460,7 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
       why = `Part score in our ${SUIT_SYMBOL[fit]} fit`;
     } else if (ourContract) {
       target = null;
-      why = 'No game — stay in a part score';
+      why = `No game: about ${Math.round(total)} points between you, short of the 25 or so a game needs, so stop in a part score`;
     }
   }
 
@@ -478,12 +480,17 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
     if (fit) {
       const trumps = suitLength(hand, fit) + P.len[fit][0];
       const c = cheapest(a, fit);
-      if (c && c.type === 'bid' && c.level <= trumps - 6) return decision(c, `Compete: ${trumps} trumps between us (Law of Total Tricks)`, 'captain', 'competitive-responses');
+      if (c && c.type === 'bid' && c.level <= trumps - 6) return decision(c, `Compete: ${trumps} trumps between you, and the Law of Total Tricks says it is safe to bid to the ${trumps - 6}-level (trumps minus 6) — don’t sell out cheaply`, 'captain', 'competitive-responses');
     }
     if (total >= 24 && isLegal(a, DBL) && !h.some((c) => c.i > lb.index && c.call.type === 'double')) {
-      return decision(DBL, 'Penalty double: we hold the balance of power and they have outbid us', 'captain', 'competitive-responses');
+      return decision(DBL, `Penalty double: about ${Math.round(total)} points between you is most of the deck, so they should go down — no fit of our own to bid on`, 'captain', 'competitive-responses');
     }
-    return pass('Let them play it');
+    const noRoom = fit
+      ? `your ${SUIT_SYMBOL[fit]} fit isn’t long enough to compete at this level`
+      : 'no 8-card fit has turned up';
+    return pass(
+      `Let them play it: about ${Math.round(total)} points between you and ${noRoom}, so bidding on risks going down. Doubling them for penalty needs about 24+ between you`,
+    );
   }
 
   if (pForcing || (gf && ourContract && bidIndex(ourContract.level, ourContract.strain) < bidIndex(3, 'N') && !(fit && ourContract.strain === fit && ourContract.level >= (MAJORS.includes(fit) ? 4 : 5)))) {
@@ -498,9 +505,16 @@ function captain(a: Auction, hand: Hand, h: CallInfo[], opts: BidOptions): Decis
     if (!unstopped.length && nt && nt.type === 'bid' && nt.level <= 3) prefs.push(nt);
     if (pFirst && pFirst.call.type === 'bid' && pFirst.call.strain !== 'N') prefs.push(cheapest(a, pFirst.call.strain));
     prefs.push(cheapest(a, longest));
-    for (const c of prefs) if (c && isLegal(a, c) && c.type === 'bid' && c.level <= 5 && !(c.level === 4 && c.strain === 'N')) return decision(c, gf ? 'Game forcing: keep describing' : 'Partner’s bid is forcing', 'captain', 'auctions');
+    for (const c of prefs) if (c && isLegal(a, c) && c.type === 'bid' && c.level <= 5 && !(c.level === 4 && c.strain === 'N')) return decision(
+          c,
+          gf
+            ? 'Game forcing: you are committed to game, so keep describing your hand rather than stopping short'
+            : 'Partner’s bid is forcing, so you must bid again: make the most descriptive cheap bid',
+          'captain',
+          'auctions',
+        );
   }
-  return pass(why || 'Nothing more to say');
+  return pass(why || 'Nothing more to say: partner’s last bid was not forcing and there is no game to aim for, so pass');
 }
 
 // ---------- Public API ----------
