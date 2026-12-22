@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseHand } from '../engine/cards';
 import { callKey, parseCalls } from '../engine/auction';
 import { contextOptions } from '../engine/bidder';
-import { meaningOf } from './items';
+import { SCENARIOS, generateCallItem, meaningOf } from './items';
 import { noteFor } from './notes';
 import { SKILLS } from './skills';
 
@@ -30,6 +30,26 @@ describe('answer explainers', () => {
 
   it('has a "read more" note for every skill except whole hands and puzzles', () => {
     for (const s of SKILLS) if (!['declarer-technique', 'declarer-play'].includes(s.id)) expect(noteFor(s.id), s.id).not.toBeNull();
+  });
+});
+
+describe('read more: the catch for this bid', () => {
+  it('3NT after a 2/1 explains why fast arrival does not apply', () => {
+    const sc = SCENARIOS.find((s) => s.id === 'o21-H')!;
+    const item = generateCallItem(sc, 1, '3N');
+    expect(item?.kind).toBe('call');
+    if (item?.kind !== 'call') return;
+    expect(item.nuance).toMatch(/not “fast arrival”/);
+    expect(item.nuance).toMatch(/18–19/);
+  });
+  it('rebuilds the same nuance from the item id', () => {
+    const sc = SCENARIOS.find((s) => s.id === 'o21-H')!;
+    const a = generateCallItem(sc, 7);
+    const b = generateCallItem(sc, 7);
+    expect(a && b && a.kind === 'call' && b.kind === 'call' && a.nuance === b.nuance).toBe(true);
+  });
+  it('the 2/1 rebid note spells out the balanced-hand exception', () => {
+    expect(noteFor('two-over-one-rebids')!.points.join(' ')).toMatch(/Except with balanced hands/);
   });
 });
 

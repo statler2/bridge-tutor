@@ -126,7 +126,7 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
         </div>
       )}
       {answered && <WhyPanel auction={item.auction} hand={item.hand} answer={item.answer} mine={chosen} />}
-      {answered && !answered.correct && <ReadMore skill={item.skill} />}
+      {answered && !answered.correct && <ReadMore skill={item.skill} nuance={item.nuance} />}
       {next}
     </div>
   );

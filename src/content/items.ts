@@ -1,7 +1,7 @@
 // Item model shared by the session runner, plus procedural generators.
 import { type Hand, type Seat, SUITS, SUIT_SYMBOL, fullDeck, hcp, losingTricks, pattern, sortHand, suitLength, supportPoints } from '../engine/cards';
 import { type Auction, type Call, callKey, callLabel, parseCalls, seatOfCall } from '../engine/auction';
-import { candidateCalls, chooseCall, explainCall } from '../engine/bidder';
+import { candidateCalls, chooseCall, explainCall, fillMeaning } from '../engine/bidder';
 import { type Rng, seededRng, shuffle } from '../engine/dealer';
 import { FORCING_LABEL } from '../engine/system/types';
 import { showsOf } from '../engine/robot';
@@ -31,6 +31,8 @@ export type Item =
       convention?: string;
       /** Other acceptable calls (lower-priority system matches), with their meanings */
       alternatives: { call: Call; meaning: string }[];
+      /** The catch for this particular bid, shown first in "Read more" (from the rule's `nuance`) */
+      nuance?: string;
       prompt: string;
     }
   | {
@@ -202,6 +204,7 @@ export function generateCallItem(sc: Scenario, seed: number, forceTarget?: strin
       forcing: res.rule?.forcing ? FORCING_LABEL[res.rule.forcing] : undefined,
       convention: res.rule && res.rule.convention !== 'core' ? CONVENTION_BY_ID[res.rule.convention]?.name : undefined,
       alternatives: cands.slice(1).filter((c) => c.rule.priority > 10).map((c) => ({ call: c.call, meaning: c.meaning })),
+      nuance: cands[0].rule.nuance ? fillMeaning(cands[0].rule.nuance, cands[0].ctx.b) : undefined,
       prompt: sc.prompt,
     };
   }

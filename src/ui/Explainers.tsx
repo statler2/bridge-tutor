@@ -93,12 +93,18 @@ export function WhyPanel({ auction, hand, answer, mine }: { auction: Auction; ha
   );
 }
 
-export function ReadMore({ skill }: { skill: string }) {
+export function ReadMore({ skill, nuance }: { skill: string; nuance?: string }) {
   const note = noteFor(skill);
   if (!note) return null;
   return (
     <details className="why read-more">
       <summary>Read more: {note.title}</summary>
+      {nuance && (
+        <p className="nuance">
+          <strong>In this hand: </strong>
+          <Rich text={nuance} />
+        </p>
+      )}
       <ul className="points">
         {note.points.map((p) => (
           <li key={p}>
