@@ -1,5 +1,5 @@
 // Concept questions for the optional conventions. They double as the probe questions in
-// the convention check (the first few per convention, easiest first) and as practice.
+// the convention check (rotating, so a re-check asks different ones) and as practice.
 import type { QuizItem } from './quiz';
 
 export const CONVENTION_QUIZ: QuizItem[] = [

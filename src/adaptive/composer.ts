@@ -87,33 +87,55 @@ function pickWeighted<T extends { w: number }>(arr: T[], rng: () => number): T {
   return arr[arr.length - 1];
 }
 
-/** One quick item for a skill near a target difficulty. */
+/** Days a written question or puzzle rests after you've answered it, if there are others to ask. */
+export const REST_DAYS = 21;
+
+/** Marks a pick in a session's own `seen` copy: never asked again in that session. */
+const IN_SESSION = Number.MAX_SAFE_INTEGER;
+
+const ageDays = (seen: Record<string, number>, id: string) => (seen[id] ? (Date.now() - seen[id]) / 86_400_000 : Infinity);
+
+/**
+ * One quick item for a skill near a target difficulty. Written questions and puzzles
+ * answered in the last REST_DAYS are left out while anything else is available; ones you
+ * have never seen are preferred. Pass the session's own `seen` copy: the pick is marked in
+ * it, so the same question (or the same deal type) isn't asked twice in one session.
+ */
 export function itemForSkill(skill: string, difficulty: number, seen: Record<string, number>, rng: () => number): Item | null {
-  const options: { make: () => Item | null; d: number }[] = [];
-  for (const q of QUIZ) {
-    if (q.skill !== skill) continue;
-    const recency = seen[q.id] ? (Date.now() - seen[q.id]) / 86_400_000 : 99;
-    if (recency < 3) continue;
-    options.push({ make: () => quizItem(q), d: q.difficulty });
-  }
+  type Option = { key: string; make: () => Item | null; d: number; fresh: number };
+  const options: Option[] = [];
+  const rested: Option[] = [];
+  const add = (o: Omit<Option, 'fresh'>, rest = true) => {
+    if (seen[o.key] === IN_SESSION) return;
+    const age = ageDays(seen, o.key);
+    const opt = { ...o, fresh: age === Infinity ? 2 : 1 };
+    if (rest && age < REST_DAYS) rested.push({ ...opt, d: -age }); // d reused as "oldest first" below
+    else options.push(opt);
+  };
+  for (const q of QUIZ) if (q.skill === skill) add({ key: q.id, make: () => quizItem(q), d: q.difficulty });
   const on = new Set(activeConventions());
   for (const sc of SCENARIOS) {
     if (sc.skill !== skill) continue;
     if (sc.convention && !on.has(sc.convention)) continue;
-    options.push({ make: () => generateCallItem(sc, seed(rng)), d: sc.difficulty + 50 });
+    // a fresh deal every time, but don't repeat the same question type within a session
+    add({ key: `sc:${sc.id}`, make: () => generateCallItem(sc, seed(rng)), d: sc.difficulty + 50 }, false);
   }
-  if (skill === 'hand-evaluation') options.push({ make: () => generateEvalItem(seed(rng)), d: 900 });
+  if (skill === 'hand-evaluation') add({ key: 'sc:eval', make: () => generateEvalItem(seed(rng)), d: 900 }, false);
   if (skill === 'declarer-technique')
-    for (const p of PUZZLES) {
-      const id = `pz:${p.id}`;
-      const recency = seen[id] ? (Date.now() - seen[id]) / 86_400_000 : 99;
-      if (recency < 7) continue;
-      options.push({ make: () => puzzleItem(p.id), d: p.difficulty });
-    }
-  if (!options.length) return null;
-  const scored = options.map((o) => ({ ...o, w: 1 / (1 + Math.abs(o.d - difficulty) / 120) }));
+    for (const p of PUZZLES) add({ key: `pz:${p.id}`, make: () => puzzleItem(p.id), d: p.difficulty });
+  const mark = (o: Option) => {
+    const item = o.make();
+    if (item) seen[o.key] = IN_SESSION;
+    return item;
+  };
+  if (!options.length) {
+    // everything was answered recently (in an earlier session): ask the one answered longest ago
+    const oldest = rested.sort((a, b) => a.d - b.d)[0];
+    return oldest ? mark(oldest) : null;
+  }
+  const scored = options.map((o) => ({ ...o, w: o.fresh / (1 + Math.abs(o.d - difficulty) / 120) }));
   for (let i = 0; i < 4; i++) {
-    const item = pickWeighted(scored, rng).make();
+    const item = mark(pickWeighted(scored, rng));
     if (item) return item;
   }
   return null;
@@ -148,6 +170,8 @@ function cardPlaySlot(input: ComposeInput, rng: () => number): Planned {
 
 export function composeSession(input: ComposeInput): Planned[] {
   const rng = input.rng ?? Math.random;
+  // this session's own record of what it has asked, so nothing comes up twice
+  input = { ...input, seen: { ...input.seen } };
   const size = input.size ?? 8;
   const plan: Planned[] = [];
   const quick = (make: () => Item | null): Planned => ({ label: '', build: make });
@@ -202,8 +226,17 @@ export function composeSession(input: ComposeInput): Planned[] {
   for (let i = 0; i < quickCount; i++) {
     const s = pickWeighted(weights, rng);
     const stretch = i === quickCount - 1;
-    const d = targetDifficulty(rating(input.ratings, s.id), stretch ? 0.55 : 0.75);
-    plan.push(quick(() => itemForSkill(s.id, d, input.seen, rng)));
+    plan.push(
+      quick(() => {
+        // if this skill has nothing left to ask in this session, practise another one
+        for (let k = 0, sk = s; k < 6; k++, sk = pickWeighted(weights, rng)) {
+          const d = targetDifficulty(rating(input.ratings, sk.id), stretch ? 0.55 : 0.75);
+          const it = itemForSkill(sk.id, d, input.seen, rng);
+          if (it) return it;
+        }
+        return null;
+      }),
+    );
   }
   // interleave the format slots so they don't bunch up
   plan.splice(Math.min(plan.length, 3), 0, formats[1]);
@@ -218,14 +251,21 @@ export function composeSession(input: ComposeInput): Planned[] {
  * Probe questions for the convention check. A "yes" gets the harder questions (confirm
  * they really know it), a "some" the easier ones; a "no" goes straight to the lesson.
  */
-export function probePlan(self: Record<string, SelfRating>): Planned[] {
+export function probePlan(self: Record<string, SelfRating>, seen: Record<string, number> = {}): Planned[] {
   const plan: Planned[] = [];
   for (const c of OPTIONAL_INFO) {
     const r = self[c.id] ?? 'no';
     const n = PROBE_SIZE[r];
     if (!n || !c.skill) continue;
     const qs = QUIZ.filter((q) => q.skill === c.skill).sort((a, b) => a.difficulty - b.difficulty);
-    const pick = r === 'yes' ? qs.slice(-n) : qs.slice(0, n);
+    // a "yes" draws from the harder questions, a "some" from the easier ones; within that
+    // half, the ones asked longest ago (or never) come first, so a re-check rotates
+    const half = Math.max(n + 1, Math.ceil((qs.length * 2) / 3));
+    const pool = r === 'yes' ? qs.slice(-half) : qs.slice(0, half);
+    const pick = [...pool]
+      .sort((a, b) => (seen[a.id] ?? 0) - (seen[b.id] ?? 0))
+      .slice(0, n)
+      .sort((a, b) => a.difficulty - b.difficulty);
     for (const q of pick) plan.push({ label: '', build: () => quizItem(q) });
   }
   return plan;
@@ -255,5 +295,6 @@ export function probeOutcome(
 
 /** A short practice set right after a lesson (the convention must already be on). */
 export function lessonPractice(skill: string, seen: Record<string, number>, n = 3, rng: () => number = Math.random): Planned[] {
+  seen = { ...seen };
   return Array.from({ length: n }, () => ({ label: '', build: () => itemForSkill(skill, START_RATING, seen, rng) }));
 }

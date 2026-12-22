@@ -1,6 +1,7 @@
 // Authored concept questions. Difficulty is on the same scale as skill ratings
 // (≈ 800 easy … 1600 expert; an intermediate player sits around 1100–1300).
 import { CONVENTION_QUIZ } from './quiz-conventions';
+import { CORE_QUIZ } from './quiz-core';
 
 export interface QuizItem {
   id: string;
@@ -433,5 +434,6 @@ export const QUIZ: QuizItem[] = [
     explain:
       'Modern 2/1 practice opens 1NT with a 5-card major in a balanced (5-3-3-2 or 5-2-3-3) 15–17 hand; it describes your strength and shape in one bid and avoids the rebid problem after 1♠ – 1NT. Responder uses transfers and Stayman to find a 5-3 major fit. 1♠ is not wrong, but 1NT is the book answer here. 2♠ would be a weak two, and 2NT shows 20–21.',
   },
+  ...CORE_QUIZ,
   ...CONVENTION_QUIZ,
 ];
