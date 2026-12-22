@@ -3,6 +3,8 @@ import type { AuctionItem, ExplainItem, SpotItem } from '../content/auctions';
 import { roleName } from '../content/auctions';
 import { SKILL_BY_ID } from '../content/skills';
 import type { Hand } from '../engine/cards';
+import { SYSTEM_SHORT, baseSystem } from '../content/conventions';
+import { useStore } from '../state/store';
 import { type Auction, type Call, callLabel, contractLabel, finalContract, isComplete, nextToCall, sameCall } from '../engine/auction';
 import { decide } from '../engine/robot';
 import { ReadMore, WhyPanel } from './Explainers';
@@ -33,6 +35,7 @@ function robotsUntilSouth(a: Auction, item: AuctionItem): Auction {
 }
 
 export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done }) {
+  const system = SYSTEM_SHORT[baseSystem(useStore((s) => s.conventions))];
   const [auction, setAuction] = useState<Auction>(() => robotsUntilSouth({ dealer: item.dealer, calls: [] }, item));
   const [turns, setTurns] = useState<Turn[]>([]);
   const [last, setLast] = useState<Turn | null>(null);
@@ -84,7 +87,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
           <TwoHands top={item.deal.N} bottom={item.deal.S} />
           <div className={`feedback ${correct ? 'ok' : 'bad'}`}>
             <p>
-              <strong>You reached {contractLabel(mine)}.</strong> Bidding by the book (standard 2/1) reaches {contractLabel(sys)}.
+              <strong>You reached {contractLabel(mine)}.</strong> Bidding by the book (standard {system}) reaches {contractLabel(sys)}.
             </p>
             <div className="call-log">
               {turns.map((t, i) => (
@@ -189,6 +192,7 @@ export function ExplainView({ item, onDone }: { item: ExplainItem; onDone: Done 
 // ---------- Spot the error ----------
 
 export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
+  const system = SYSTEM_SHORT[baseSystem(useStore((s) => s.conventions))];
   const [pick, setPick] = useState<number | null>(null);
   const seatOf = (i: number) => (['N', 'E', 'S', 'W'] as const)[(['N', 'E', 'S', 'W'].indexOf(item.auction.dealer) + i) % 4];
   const ours = (i: number) => seatOf(i) === 'N' || seatOf(i) === 'S';
@@ -203,7 +207,7 @@ export function SpotView({ item, onDone }: { item: SpotItem; onDone: Done }) {
   return (
     <div className="item">
       <div className="tag">Spot the error · {SKILL_BY_ID[item.skill]?.name ?? item.skill}</div>
-      <p className="question">One call by your side breaks standard 2/1 agreements. Tap it.</p>
+      <p className="question">One call by your side breaks standard {system} agreements. Tap it.</p>
       <TwoHands top={item.deal.N} bottom={item.deal.S} />
       <AuctionTable
         auction={item.auction}

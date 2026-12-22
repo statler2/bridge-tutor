@@ -5,11 +5,14 @@ import { NOTRUMP } from './notrump';
 import { COMPETITIVE } from './competitive';
 import { CONTINUATIONS } from './continuations';
 import { CONVENTION_RULES } from './conventions';
+import { SAYC } from './sayc';
 
-export const ALL_RULES: Rule[] = [...OPENINGS, ...RESPONSES, ...NOTRUMP, ...COMPETITIVE, ...CONTINUATIONS, ...CONVENTION_RULES];
+export const ALL_RULES: Rule[] = [...OPENINGS, ...RESPONSES, ...NOTRUMP, ...COMPETITIVE, ...CONTINUATIONS, ...CONVENTION_RULES, ...SAYC];
 
 /** Conventions in the user's baseline (always on unless toggled). */
 export const BASELINE_CONVENTIONS = [
+  // base system: on = 2/1 Game Force, off = Standard American Yellow Card (SAYC)
+  'two-over-one',
   'stayman',
   'jacoby-transfers',
   'texas',

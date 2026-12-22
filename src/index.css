@@ -830,6 +830,13 @@ button.link {
   font-size: 14px;
   min-width: 48px;
 }
+.seg.wide {
+  margin: 4px 0 8px;
+}
+.seg.wide button {
+  flex: 1;
+  padding: 10px 6px;
+}
 .seg button.sel {
   color: #fff;
   font-weight: 600;

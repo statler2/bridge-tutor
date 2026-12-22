@@ -3,10 +3,13 @@ import { SCENARIOS, generateCallItem, generateEvalItem, itemFromId } from './ite
 import { QUIZ } from './quiz';
 import { setActiveConventions } from '../engine/bidder';
 import { BASELINE_CONVENTIONS, OPTIONAL_CONVENTIONS } from '../engine/system';
+import { activeList, systemPatch } from './conventions';
 
 /** Run with every optional convention switched on, then restore the default card. */
-function withAllConventions<T>(f: () => T): T {
-  setActiveConventions([...BASELINE_CONVENTIONS, ...OPTIONAL_CONVENTIONS]);
+/** All conventions on, in the base system the scenario needs (SAYC scenarios need 2/1 off). */
+function withAllConventions<T>(f: () => T, sayc = false): T {
+  const status = Object.fromEntries(OPTIONAL_CONVENTIONS.map((c) => [c, 'on' as const]));
+  setActiveConventions(activeList(sayc ? { ...status, ...systemPatch('sayc') } : status));
   try {
     return f();
   } finally {
@@ -19,13 +22,14 @@ describe('scenario generators', () => {
     for (const t of sc.targets)
       it(`${sc.id} can produce ${t}`, () => {
         const make = () => generateCallItem(sc, 1234, t);
-        expect(sc.convention ? withAllConventions(make) : make()).not.toBeNull();
+        expect(sc.convention ? withAllConventions(make, sc.convention === 'sayc') : make()).not.toBeNull();
       });
   it('convention scenarios need their convention and rebuild from id', () => {
     for (const sc of SCENARIOS.filter((x) => x.convention)) {
-      const item = withAllConventions(() => generateCallItem(sc, 99))!;
+      const sayc = sc.convention === 'sayc';
+      const item = withAllConventions(() => generateCallItem(sc, 99), sayc)!;
       expect(item, sc.id).not.toBeNull();
-      expect(JSON.stringify(withAllConventions(() => itemFromId(item.id))), sc.id).toBe(JSON.stringify(item));
+      expect(JSON.stringify(withAllConventions(() => itemFromId(item.id), sayc)), sc.id).toBe(JSON.stringify(item));
     }
   });
   it('regenerates deterministically from id', () => {

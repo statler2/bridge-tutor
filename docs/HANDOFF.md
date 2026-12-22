@@ -64,6 +64,8 @@
 - Rating explainer ("What does my rating mean?" on home, the Skill map and the level-check result): chess-style rating in plain words plus the level bands (`LEVELS` in `adaptive/rating.ts`, `RatingInfo` in `ui/Explainers.tsx`).
 - Unfinished daily sessions are saved (`openSession` in the store: position, score, the problem on screen). Home then offers "Carry on" (that problem rebuilt from its id, plus fresh problems for the rest) or "Start fresh". Placement, re-checks and lesson practice aren't saved.
 
+- Base system choice: 2/1 Game Force (default) or SAYC, picked at the top of the convention check and the convention card. Stored as the `two-over-one` status (`off` = SAYC); `activeList` then drops `two-over-one` and `forcing-1nt` and adds the `sayc` tag. SAYC rules live in `engine/system/sayc.ts` (two-level response 11+ forcing one round, natural non-forcing 1NT 6–10, opener's rebids after each). Skills `sayc-two-level`/`sayc-rebids` and the 2/1 skills are gated by those tags. The home subtitle shows the base system plus the chosen extra conventions.
+
 **Tests:** 299 Vitest tests pass (solver against brute force on random endings, every puzzle's double-dummy target, item rebuilds, a full robot-defended hand). Playwright in iPhone 15 emulation plays a puzzle, a lead problem and a whole hand (with hint, undo and review) with no console errors.
 
 ### Next
@@ -136,4 +138,5 @@
 - Robot defenders use a node budget, and node counts depend on the solver's cache, so replaying a position can occasionally get a different (equally reasonable) defender card.
 - Robots are basic in long competitive auctions and deep slam sequences: no control cue bids, and no queen or king asks.
 - An off-system user bid is treated as natural.
+- SAYC covers only the differences after a 1♥/1♠ opening. Still 2/1-style in SAYC mode: 1m–2NT is 11–12 (SAYC book: 13–15) and 1m–3NT 13–15 (book: 16–17).
 - A flat 4-3-3-3 with 10+ HCP opposite 1NT bids 3NT rather than Stayman. That's a style choice; consider making it a setting.

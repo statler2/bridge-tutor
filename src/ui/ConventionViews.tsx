@@ -1,7 +1,17 @@
 // Milestone 4 screens: the yes / some / no convention check, its results, lessons and the
 // convention card (switch conventions on and off).
 import { useState } from 'react';
-import { BASELINE_INFO, type ConvStatus, CONVENTION_BY_ID, OPTIONAL_INFO, PROBE_SIZE, type SelfRating } from '../content/conventions';
+import {
+  BASELINE_INFO,
+  type BaseSystem,
+  type ConvStatus,
+  CONVENTION_BY_ID,
+  OPTIONAL_INFO,
+  PROBE_SIZE,
+  type SelfRating,
+  baseSystem,
+  systemPatch,
+} from '../content/conventions';
 import { useStore } from '../state/store';
 
 const SELF_LABEL: Record<SelfRating, string> = { yes: 'Yes', some: 'Some', no: 'No' };
@@ -15,6 +25,31 @@ function Topbar({ title, back }: { title: string; back: () => void }) {
       </button>
       <h2>{title}</h2>
     </div>
+  );
+}
+
+const SYSTEM_BLURB: Record<BaseSystem, string> = {
+  '2/1': 'A new suit at the two level over 1♥/1♠ (like 1♠ – 2♣) shows 13+ and forces to game. 1NT over a major is forcing.',
+  sayc: 'Standard American Yellow Card: a new suit at the two level shows 11+ and is forcing for one round, not to game. 1NT over a major is 6–10 and not forcing.',
+};
+
+/** Choose the base bidding system: 2/1 Game Force or SAYC. Takes effect straight away. */
+export function SystemPicker() {
+  const status = useStore((s) => s.conventions);
+  const setConventions = useStore((s) => s.setConventions);
+  const sys = baseSystem(status);
+  return (
+    <section className="card system-pick">
+      <h3 className="sec">Base system</h3>
+      <div className="seg wide" role="radiogroup" aria-label="Base system">
+        {(['2/1', 'sayc'] as BaseSystem[]).map((v) => (
+          <button key={v} role="radio" aria-checked={sys === v} className={sys === v ? 'sel yes' : ''} onClick={() => setConventions(systemPatch(v))}>
+            {v === '2/1' ? '2/1 Game Force' : 'Standard American (SAYC)'}
+          </button>
+        ))}
+      </div>
+      <p className="muted">{SYSTEM_BLURB[sys]}</p>
+    </section>
   );
 }
 
@@ -57,10 +92,11 @@ export function ConventionCheck({
         <Topbar title="Your conventions" back={back} />
         <section className="card">
           <p className="lead-in">
-            <b>Step 1 of 2.</b> Which of these extra conventions do you and your partner play, or want to play?
+            <b>Step 1 of 2.</b> Pick your base system, then the extra conventions you and your partner play, or want to play.
           </p>
           <p className="muted">Next you’ll tell me how well you know each one, and I’ll check with a couple of quick questions.</p>
         </section>
+        <SystemPicker />
         <section className="card conv-list">
           {OPTIONAL_INFO.map((c) => (
             <div className="conv-row" key={c.id}>
@@ -78,7 +114,7 @@ export function ConventionCheck({
           </button>
         ) : (
           <button className="primary" onClick={() => start({}, [])}>
-            Play none of them (standard system only)
+            Play none of them (base system only)
           </button>
         )}
         <button className="link light" onClick={skip}>
@@ -217,6 +253,8 @@ export function ConventionCard({ back, openLesson, rerun }: { back: () => void; 
   const status = useStore((s) => s.conventions);
   const setConvention = useStore((s) => s.setConvention);
   const baseOn = (id: string) => status[id] !== 'off';
+  // SAYC's 1NT response is never forcing, so the Forcing 1NT switch is hidden
+  const sayc = baseSystem(status) === 'sayc';
   return (
     <div className="screen conv-card">
       <Topbar title="Convention card" back={back} />
@@ -224,6 +262,7 @@ export function ConventionCard({ back, openLesson, rerun }: { back: () => void; 
         Switch on the conventions you and your partner play. Your robot partner plays them, and their problems appear in your sessions. Each
         has a short lesson if you want a refresher.
       </p>
+      <SystemPicker />
       <section className="card conv-list">
         <h3 className="sec">Extra conventions</h3>
         {OPTIONAL_INFO.map((c) => {
@@ -246,7 +285,7 @@ export function ConventionCard({ back, openLesson, rerun }: { back: () => void; 
       </section>
       <section className="card conv-list">
         <h3 className="sec">Standard system</h3>
-        {BASELINE_INFO.map((c) => (
+        {BASELINE_INFO.filter((c) => !(sayc && c.id === 'forcing-1nt')).map((c) => (
           <div className="conv-row" key={c.id}>
             <div className="conv-text">
               <span className="conv-name">{c.name}</span>

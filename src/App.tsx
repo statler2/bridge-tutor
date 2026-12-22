@@ -12,7 +12,7 @@ import { addProfile, deleteProfile, renameProfile, switchProfile, useProfiles } 
 import { lastLevelCheck, levelCheckDue, refresherDue } from './adaptive/reminders';
 import { ItemView } from './ui/ItemView';
 import { ConventionCard, ConventionCheck, ConventionResults, LessonView } from './ui/ConventionViews';
-import { CONVENTION_BY_ID, OPTIONAL_INFO, type SelfRating } from './content/conventions';
+import { CONVENTION_BY_ID, OPTIONAL_INFO, type SelfRating, SYSTEM_NAME, baseSystem, systemSubtitle } from './content/conventions';
 
 export interface ItemResult {
   id: string;
@@ -214,7 +214,7 @@ function Home({ go }: { go: (s: Screen) => void }) {
     <div className="screen home">
       <header>
         <h1>Bridge Tutor</h1>
-        <p className="sub">2/1 Game Force · Standard American</p>
+        <p className="sub">{systemSubtitle(st.conventions)}</p>
         {player && (
           <button className="link light player" onClick={() => go({ name: 'settings' })}>
             Playing as {player} · switch
@@ -499,8 +499,9 @@ function Settings({ back, go }: { back: () => void; go: (s: Screen) => void }) {
       <section className="card">
         <h3>Your system</h3>
         <p className="muted">
-          15–17 1NT · Stayman · Jacoby & Texas transfers · Forcing 1NT · Jacoby 2NT · Splinters · Strong 2♣ · Weak twos · RKCB 1430 · Negative
-          doubles · Takeout doubles · DONT
+          <b>{SYSTEM_NAME[baseSystem(status)]}.</b> 15–17 1NT · Stayman · Jacoby & Texas transfers ·{' '}
+          {baseSystem(status) === 'sayc' ? 'Non-forcing 1NT response' : 'Forcing 1NT'} · Jacoby 2NT · Splinters · Strong 2♣ · Weak twos · RKCB
+          1430 · Negative doubles · Takeout doubles · DONT
         </p>
         <p className="muted">{extras.length ? `Extras switched on: ${extras.join(' · ')}` : 'No extra conventions switched on yet.'}</p>
         <button onClick={() => go({ name: 'conv-card' })}>Convention card</button>
