@@ -1,7 +1,7 @@
 export interface Skill {
   id: string;
   name: string;
-  group: 'Openings' | 'Uncontested' | '2/1 core' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation' | 'Card play' | 'Conventions';
+  group: 'Openings' | 'Uncontested' | 'Core system' | 'Notrump' | 'Slam' | 'Competitive' | 'Evaluation' | 'Card play' | 'Conventions';
   blurb: string;
   /** Optional convention this skill belongs to: practised only while it is switched on. */
   convention?: string;
@@ -16,12 +16,14 @@ export const SKILLS: Skill[] = [
   { id: 'responses-1m', name: 'Responding to 1♣/1♦', group: 'Uncontested', blurb: 'Up the line, bypassing diamonds, notrump ranges.' },
   { id: 'responses-1M', name: 'Responding to 1♥/1♠', group: 'Uncontested', blurb: 'New suits, when to pass.' },
   { id: 'major-raises', name: 'Major-suit raises', group: 'Uncontested', blurb: 'Simple, limit and preemptive raises.' },
-  { id: 'forcing-1nt', name: 'Forcing 1NT', group: '2/1 core', blurb: 'Responder’s 1NT and opener’s obligatory rebid.' },
-  { id: 'two-over-one', name: '2/1 game force', group: '2/1 core', blurb: 'When a 2-level response forces to game — and when it doesn’t.' },
-  { id: 'two-over-one-rebids', name: 'Rebids after 2/1', group: '2/1 core', blurb: 'Fast arrival, waiting bids, slow-shows-strength.' },
-  { id: 'jacoby-2nt', name: 'Jacoby 2NT', group: '2/1 core', blurb: 'The game-forcing raise and opener’s replies.' },
-  { id: 'splinters', name: 'Splinters', group: '2/1 core', blurb: 'Showing shortness with support; re-evaluating opposite.' },
-  { id: 'auctions', name: 'Whole auctions', group: '2/1 core', blurb: 'Bidding complete deals with a robot partner: placing the contract, forcing auctions, slam.' },
+  { id: 'forcing-1nt', name: 'Forcing 1NT', group: 'Core system', convention: 'forcing-1nt', blurb: 'Responder’s 1NT and opener’s obligatory rebid.' },
+  { id: 'two-over-one', name: '2/1 game force', group: 'Core system', convention: 'two-over-one', blurb: 'When a 2-level response forces to game — and when it doesn’t.' },
+  { id: 'two-over-one-rebids', name: 'Rebids after 2/1', group: 'Core system', convention: 'two-over-one', blurb: 'Fast arrival, waiting bids, slow-shows-strength.' },
+  { id: 'sayc-two-level', name: 'Two-level responses (SAYC)', group: 'Core system', convention: 'sayc', blurb: '11+ and forcing one round; the non-forcing 1NT.' },
+  { id: 'sayc-rebids', name: 'Opener’s rebids (SAYC)', group: 'Core system', convention: 'sayc', blurb: 'Showing minimum, medium or maximum after a two-level or 1NT response.' },
+  { id: 'jacoby-2nt', name: 'Jacoby 2NT', group: 'Core system', blurb: 'The game-forcing raise and opener’s replies.' },
+  { id: 'splinters', name: 'Splinters', group: 'Core system', blurb: 'Showing shortness with support; re-evaluating opposite.' },
+  { id: 'auctions', name: 'Whole auctions', group: 'Core system', blurb: 'Bidding complete deals with a robot partner: placing the contract, forcing auctions, slam.' },
   { id: 'notrump-responses', name: 'Stayman & transfers', group: 'Notrump', blurb: 'Stayman, Jacoby, Texas, super-accepts, quantitative 4NT.' },
   { id: 'rkcb', name: 'RKCB 1430', group: 'Slam', blurb: 'Key-card responses, queen ask, king ask.' },
   { id: 'overcalls', name: 'Overcalls', group: 'Competitive', blurb: 'Simple, weak jump and 1NT overcalls.' },

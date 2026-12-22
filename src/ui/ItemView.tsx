@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { Item } from '../content/items';
 import { meaningOf } from '../content/items';
 import { SKILL_BY_ID } from '../content/skills';
+import { SYSTEM_NAME, baseSystem } from '../content/conventions';
+import { useStore } from '../state/store';
 import { type Call, sameCall } from '../engine/auction';
 import { hcp, pattern } from '../engine/cards';
 import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich } from './components/Cards';
@@ -24,6 +26,7 @@ export function ItemView({ item, onDone }: { item: Item; onDone: (o: Outcome) =>
 }
 
 function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 'explain' | 'spot' | 'lead' | 'play' }>; onDone: (o: Outcome) => void }) {
+  const system = SYSTEM_NAME[baseSystem(useStore((s) => s.conventions))];
   const [answered, setAnswered] = useState<{ correct: boolean; choice: number | Call } | null>(null);
   const skill = SKILL_BY_ID[item.skill]?.name ?? item.skill;
 
@@ -114,7 +117,7 @@ function SimpleItem({ item, onDone }: { item: Exclude<Item, { kind: 'auction' | 
           )}
           {!answered.correct && (
             <p className="muted small">
-              The book answer is what standard 2/1 Game Force bids with this hand, using the conventions switched on in your convention card.
+              The book answer is what standard {system} bids with this hand, using the conventions switched on in your convention card.
             </p>
           )}
           <p className="facts">
