@@ -173,6 +173,9 @@ const NOTES: Record<string, Note> = {
       'Double of an opening suit bid = opening values, shortness in their suit and support for the unbid suits.',
       'Partner must bid: a four-card major first, jumping with 9–11, cue-bidding their suit with 12+.',
       'Advancer’s 1NT shows 6–10 with a stopper in their suit.',
+      'Doubler’s next bid: partner was forced to bid and may have nothing, so raise only with extras, counting shortness — 16–18 raise one level, 19–21 jump raise (invites game), 22+ bid game. With a minimum double, pass.',
+      'The same ranges apply when their side bids again: you are no longer forced to speak, so a raise still shows extras. Selling out with a fit and 19+ is a common mistake.',
+      'A double followed by your own suit or notrump shows a hand too strong to overcall: 18+ with a good suit, or 18–20 balanced.',
     ],
   },
   'negative-doubles': {

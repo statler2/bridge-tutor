@@ -66,6 +66,32 @@ describe('limited ranges (opener’s 1NT rebid shows 12–14)', () => {
   });
 });
 
+describe('doubler’s rebid after a takeout double', () => {
+  const after = (calls: string, hand: string) => callKey(decide({ dealer: 'N', calls: parseCalls(calls) }, parseHand(hand)).call);
+  it('raises partner’s forced response with a strong fit, even when RHO competes', () => {
+    // the reported hand: 18 HCP + singleton = 21 support points → invitational jump raise, not Pass
+    expect(after('P 1D X P 1S 2D', 'KQ63.AK987.8.AQ4')).toBe('3S');
+    expect(after('1D X P 1S P', 'KQ63.AK987.8.AQ4')).toBe('3S');
+    expect(after('1D X P 1H P', 'KQ63.AK987.8.AQ4')).toBe('3H');
+  });
+  it('raises one level with 16–18 and bids game with 22+', () => {
+    expect(after('1D X P 1S P', 'KQ63.AQ87.8.KJ54')).toBe('2S'); // 15 HCP + 3 = 18
+    expect(after('1D X P 1S 2D', 'AKQ3.AK87.8.KQ54')).toBe('4S'); // 22 HCP + 3 = 25
+  });
+  it('passes a minimum double, with or without competition', () => {
+    expect(after('1D X P 1S P', 'KQ63.AJ87.8.Q954')).toBe('P');
+    expect(after('1D X P 1S 2D', 'KQ63.AJ87.8.Q954')).toBe('P');
+  });
+  it('shows the strong double: own suit with 18+, notrump with 18–20 balanced', () => {
+    expect(after('1D X P 1S 2D', 'KQ6.AK987.8.AQ43')).toBe('2H');
+    expect(after('1D X P 1S P', 'KQ5.AQ4.K87.AQ42')).toBe('1N');
+  });
+  it('accepts partner’s invitational jump with a fit and 14+', () => {
+    expect(after('1D X P 2S P', 'KQ63.AJ87.8.Q954')).toBe('4S');
+    expect(after('1D X P 2S P', 'K863.AJ87.8.Q954')).toBe('P'); // 9 HCP + 3 = 12
+  });
+});
+
 describe('robot auctions in SAYC', () => {
   const sayc = () => setActiveConventions(activeList(systemPatch('sayc')));
   const restore = () => setActiveConventions(activeList({}));

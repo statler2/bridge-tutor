@@ -2,11 +2,13 @@ import { useMemo, useState } from 'react';
 import type { AuctionItem, ExplainItem, SpotItem } from '../content/auctions';
 import { roleName } from '../content/auctions';
 import { SKILL_BY_ID } from '../content/skills';
+import type { Hand } from '../engine/cards';
 import { SYSTEM_SHORT, baseSystem } from '../content/conventions';
 import { useStore } from '../state/store';
 import { type Auction, type Call, callLabel, contractLabel, finalContract, isComplete, nextToCall, sameCall } from '../engine/auction';
 import { decide } from '../engine/robot';
-import { ReadMore } from './Explainers';
+import { ReadMore, WhyPanel } from './Explainers';
+import { meaningOf } from '../content/items';
 import { AuctionTable, BiddingBox, CallText, DontKnow, HandView, Rich, TwoHands } from './components/Cards';
 
 type Done = (o: { correct: boolean }) => void;
@@ -18,6 +20,9 @@ interface Turn {
   mine: Call;
   system: Call;
   meaning: string;
+  /** The auction before this call, for explaining the spot afterwards. */
+  prefix: Auction;
+  skill: string;
 }
 
 function robotsUntilSouth(a: Auction, item: AuctionItem): Auction {
@@ -38,7 +43,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
 
   const onCall = (c: Call) => {
     const sys = decide(auction, item.deal.S);
-    const t: Turn = { index: auction.calls.length, mine: c, system: sys.call, meaning: sys.meaning };
+    const t: Turn = { index: auction.calls.length, mine: c, system: sys.call, meaning: sys.meaning, prefix: auction, skill: sys.skill };
     setTurns((x) => [...x, t]);
     setLast(t);
     setAuction(robotsUntilSouth({ dealer: auction.dealer, calls: [...auction.calls, c] }, item));
@@ -51,6 +56,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
     (!mine && !sys) || (!!mine && !!sys && mine.level === sys.level && mine.strain === sys.strain && (mine.declarer === 'N' || mine.declarer === 'S') === (sys.declarer === 'N' || sys.declarer === 'S'));
   const allMatch = turns.every((t) => sameCall(t.mine, t.system));
   const correct = sameContract || allMatch;
+  const missedSkills = [...new Set(turns.filter((t) => !sameCall(t.mine, t.system)).map((t) => t.skill))];
   const marks: Record<number, string> = {};
   if (finished) for (const t of turns) marks[t.index] = sameCall(t.mine, t.system) ? 'right' : 'wrong';
 
@@ -64,7 +70,7 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
           <div className="robot-note">
             {last && !sameCall(last.mine, last.system) ? (
               <>
-                The book bid here was <CallText call={last.system} />.
+                The book bid here was <CallText call={last.system} /> — <Rich text={last.meaning} />
               </>
             ) : last ? (
               '✓ Same as the book bid.'
@@ -85,22 +91,13 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
             </p>
             <div className="call-log">
               {turns.map((t, i) => (
-                <div className="row" key={i}>
-                  <span className={`mark ${sameCall(t.mine, t.system) ? 'ok' : 'bad'}`}>{sameCall(t.mine, t.system) ? '✓' : '✗'}</span>
-                  <span>
-                    You <CallText call={t.mine} />
-                    {!sameCall(t.mine, t.system) && (
-                      <>
-                        {' '}
-                        · book <CallText call={t.system} />
-                      </>
-                    )}{' '}
-                    — <Rich text={t.meaning} />
-                  </span>
-                </div>
+                <TurnRow key={i} turn={t} hand={item.deal.S} />
               ))}
             </div>
           </div>
+          {missedSkills.map((s) => (
+            <ReadMore key={s} skill={s} />
+          ))}
           <details className="sys-auction">
             <summary>The auction bid by the book</summary>
             <AuctionTable auction={systemAuction} pending={false} />
@@ -110,6 +107,40 @@ export function AuctionPlay({ item, onDone }: { item: AuctionItem; onDone: Done 
           </button>
         </>
       )}
+    </div>
+  );
+}
+
+/** One of your calls: a tick, or the book call with the learning point and what yours would have shown. */
+function TurnRow({ turn: t, hand }: { turn: Turn; hand: Hand }) {
+  const ok = sameCall(t.mine, t.system);
+  const yours = useMemo(() => (ok ? null : meaningOf(t.prefix, t.mine)), [ok, t]);
+  return (
+    <div className="row">
+      <span className={`mark ${ok ? 'ok' : 'bad'}`}>{ok ? '✓' : '✗'}</span>
+      <div className="turn-body">
+        {ok ? (
+          <>
+            You <CallText call={t.mine} /> — <Rich text={t.meaning} />
+          </>
+        ) : (
+          <>
+            You <CallText call={t.mine} /> · book <CallText call={t.system} />
+            <span className="learn">
+              <strong>Learning point:</strong> <Rich text={t.meaning} />
+            </span>
+            {yours && (
+              <span className="learn">
+                <strong>
+                  Your <CallText call={t.mine} /> would show:
+                </strong>{' '}
+                <Rich text={yours} />
+              </span>
+            )}
+            <WhyPanel auction={t.prefix} hand={hand} answer={t.system} mine={t.mine} />
+          </>
+        )}
+      </div>
     </div>
   );
 }
